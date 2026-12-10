@@ -28,7 +28,15 @@ export default function App() {
     try { setHistory(await request('/api/scans?limit=100')); setApiState('online'); }
     catch { setApiState('offline'); }
   }, []);
-  useEffect(() => { refreshHistory(); }, [refreshHistory]);
+  const checkApi = useCallback(async () => {
+    try { await request('/api/health'); setApiState('online'); }
+    catch { setApiState('offline'); }
+  }, []);
+  useEffect(() => {
+    refreshHistory();
+    const timer = window.setInterval(checkApi, 5000);
+    return () => window.clearInterval(timer);
+  }, [refreshHistory, checkApi]);
 
   const runScan = async (files) => {
     const data = await request('/api/scans', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({files, threshold}) });
