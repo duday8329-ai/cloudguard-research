@@ -75,18 +75,22 @@ The historical `github.com/cloudguard-project/cloudguard-core` URL must not be
 used: it does not resolve and should be removed from the paper until a real
 repository is published.
 
-## Project interface and new controls
+## Local CloudGuard application
 
-The browser project is in `app/index.html`. Open that file or serve the `app`
-folder locally to use the upload-and-scan interface. It now includes a
-detect -> repair -> re-scan workflow and a configurable deployment policy gate.
+The full-stack application is in `app/`. Start it on Windows from that directory
+with `python -m pip install -r requirements.txt` followed by `./run.ps1`, then
+open `http://127.0.0.1:8000`. The FastAPI service stores scan history and source
+files in a local SQLite database; it makes no AWS API calls. The application
+supports batch scans, source evidence, heuristic scoring, repair previews,
+re-scans, local policy gating, and CSV/JSON reports. Multiple repaired previews
+can be downloaded together as a ZIP.
 
-The repair engine applies only deterministic edits for public S3 access, public
-RDS access, and disabled RDS encryption. IAM wildcard permissions and
-unrestricted network access without approved intent remain manual-review cases.
-The gate returns `ALLOW` or `BLOCK` for CI policy evaluation and does not deploy
-to AWS. The implementation features are reported separately from benchmark
-results and do not establish production repair reliability.
+The repair engine applies only deterministic edits for supported patterns.
+IAM wildcard permissions and unrestricted network access without approved
+intent remain manual-review cases. The gate returns `ALLOW` or `BLOCK` for a
+local review/CI decision and does not deploy to AWS. Preview checks are not
+native Terraform or CloudFormation validation and do not establish repair
+reliability. See [`app/README.md`](app/README.md) for API details and limitations.
 
 The updated review presentation is in
 `presentation/CloudGuard_MBU_Review_AutoRepair_Gate_Final.pptx`.
