@@ -1,0 +1,1 @@
+# CloudGuard architecture\n\nReact/Vite frontend communicates with FastAPI over REST. SQLite stores local scan history. The existing deterministic policy rules and heuristic deductions remain the source of truth. No AWS deployment is performed.\n

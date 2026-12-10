@@ -1,0 +1,1 @@
+export const api=(path,options={})=>fetch(path,options).then(async r=>{if(!r.ok)throw Error((await r.json()).detail||'API error');return r.json()});
