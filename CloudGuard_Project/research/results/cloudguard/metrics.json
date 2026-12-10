@@ -1,0 +1,16 @@
+{
+  "analyzer": "cloudguard",
+  "benchmark_status": "reviewer_consensus_synthetic_benchmark",
+  "annotation_source": "project_team_predefined_policy_criteria",
+  "truth_file": "annotations/consensus.csv",
+  "labelled_policy_instances": 70,
+  "confusion_matrix": {
+    "tp": 30,
+    "fp": 0,
+    "fn": 0,
+    "tn": 40
+  },
+  "precision": 1.0,
+  "recall": 1.0,
+  "f1": 1.0
+}

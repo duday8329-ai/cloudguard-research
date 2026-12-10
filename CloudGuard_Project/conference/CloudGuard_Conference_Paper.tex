@@ -1,0 +1,374 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{algorithm}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{cite}
+\usepackage{microtype}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\usepackage[hidelinks]{hyperref}
+
+\newcolumntype{Y}{>{\centering\arraybackslash}X}
+\definecolor{codebg}{rgb}{0.97,0.97,0.97}
+\definecolor{codeborder}{rgb}{0.85,0.85,0.85}
+\definecolor{codecomment}{rgb}{0.20,0.50,0.20}
+\definecolor{codekeyword}{rgb}{0.12,0.25,0.70}
+\definecolor{codestring}{rgb}{0.65,0.15,0.15}
+
+\lstdefinestyle{conferenceListing}{
+  backgroundcolor=\color{codebg}, frame=single,
+  rulecolor=\color{codeborder}, framerule=0.5pt, framesep=2.5pt,
+  commentstyle=\color{codecomment}\itshape,
+  keywordstyle=\color{codekeyword}\bfseries,
+  stringstyle=\color{codestring}, basicstyle=\ttfamily\scriptsize,
+  breaklines=true, breakatwhitespace=false, captionpos=b,
+  numbers=left, numbersep=4pt, numberstyle=\tiny\color{gray},
+  tabsize=2, showstringspaces=false, xleftmargin=1.0em, xrightmargin=0.2em
+}
+\lstset{style=conferenceListing}
+\setlength{\tabcolsep}{2.8pt}
+\renewcommand{\arraystretch}{1.15}
+
+\begin{document}
+
+\title{CloudGuard: Explainable Policy Violation Detection and Remediation Guidance for AWS Infrastructure as Code}
+
+\author{
+\IEEEauthorblockN{Doguparthi Meghana}
+\IEEEauthorblockA{Department of Computer Science and Engineering\\
+School of Computing, Mohan Babu University\\
+Tirupati, Andhra Pradesh, India\\
+\texttt{23102A040605@mbu.asia}}
+\and
+\IEEEauthorblockN{Yellapu Vishnu Priya}
+\IEEEauthorblockA{Department of Computer Science and Engineering\\
+School of Computing, Mohan Babu University\\
+Tirupati, Andhra Pradesh, India\\
+\texttt{23102A040580@mbu.asia}}
+\and
+\IEEEauthorblockN{Donikela Uday}
+\IEEEauthorblockA{Department of Computer Science and Engineering\\
+School of Computing, Mohan Babu University\\
+Tirupati, Andhra Pradesh, India\\
+\texttt{23102A040567@mbu.asia}}
+\and
+\IEEEauthorblockN{Shaik Vashedha Bhanu}
+\IEEEauthorblockA{Department of Computer Science and Engineering\\
+School of Computing, Mohan Babu University\\
+Tirupati, Andhra Pradesh, India\\
+\texttt{23102A040603@mbu.asia}}
+\and
+\IEEEauthorblockN{Dr. T. Sukumar}
+\IEEEauthorblockA{Professor and Project Guide, Department of Computer Science and Engineering\\
+School of Computing, Mohan Babu University\\
+Tirupati, Andhra Pradesh, India\\
+\texttt{sukumaraser@gmail.com}}
+}
+
+\maketitle
+
+\begin{abstract}
+Infrastructure as Code (IaC) makes cloud deployment repeatable, but it can also reproduce insecure settings. This paper presents CloudGuard, a browser-based analyzer for Terraform and Amazon Web Services (AWS) CloudFormation that helps reviewers trace configuration-policy violations before deployment. The prototype applies five deterministic text-pattern rules and presents policy identifiers, source evidence, severity, heuristic risk deductions, control references, remediation guidance, and a local policy gate. It supports repair previews for selected source patterns but does not deploy to AWS or claim general automatic repair. We evaluated CloudGuard on a project-team synthetic benchmark of 50 manifests (25 Terraform and 25 CloudFormation) containing 70 labelled policy instances. Cases cover a potential Amazon S3 public-ACL setting, an enabled Amazon Relational Database Service (RDS) public-access flag, unrestricted security-group ingress, wildcard identity and access management actions, and disabled database encryption. CloudGuard recorded 30 true positives, no false positives, no false negatives, and 40 true negatives, yielding precision, recall, and F1 of 1.0000. Ten command-line batch scans over the benchmark had a median of 180.761 ms and a nearest-rank 95th-percentile time of 234.185 ms. Separately, 30 positive synthetic cases passed structural and target-rule-absence checks after controlled source replacement. These findings are implementation sanity evidence, not production accuracy, generalization, calibrated risk prediction, semantic repair correctness, or deployment safety. The offline checks do not measure browser repair quality; energy use, sustainability, and developer usability were not measured.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Infrastructure as Code, cloud security, policy violation detection, explainable risk, Terraform and CloudFormation.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Cloud infrastructure is increasingly declared in machine-readable configuration rather than provisioned manually. This improves repeatability, but it also allows a permissive access rule or disabled protection to be copied across environments before deployment review. Security scanners can identify many conditions, yet their output is often difficult for a developer or reviewer to connect to a concrete policy and next action.
+
+CloudGuard addresses this traceability problem with a small, inspectable AWS IaC analyzer. Security scanners such as Checkov, KICS, and Trivy are commonly used for IaC security analysis~\cite{checkov,kics,trivy}. The prototype reads Terraform and CloudFormation files locally in the browser, applies five explicit rules, computes a transparent score from configured deductions, and displays remediation guidance. It is a capstone research artifact and demonstration, not a production cloud security service.
+
+Minna et al. examine security-policy analysis for Helm charts in Kubernetes~\cite{minna2026automated}. CloudGuard shares the focus on explicit policy conditions but targets AWS resources described in Terraform and CloudFormation; it does not implement Helm or Kubernetes support.
+
+The contributions are: (1) a traceable policy-instance representation for local AWS IaC review; (2) an explainable finding workflow that preserves policy ID, severity, source evidence, heuristic risk deductions, control reference, and remediation guidance; (3) a reproducible synthetic mutation benchmark and cross-tool normalization procedure for implementation sanity testing; and (4) controlled repair previews and local policy gating presented as supporting engineering controls rather than general repair claims. The objectives are limited to detecting five selected conditions, preserving this evidence chain, regenerating the retained benchmark metrics, and supporting cautious local review.
+
+\section{Related Work}
+Prior IaC research has examined static-analysis methods~\cite{chiari2022survey}, recurring security smells~\cite{rahman2019sins}, detection of risky infrastructure scripts~\cite{dai2020risky}, and conformance to security-related architecture practices~\cite{ntentos2022conformance}. These studies provide context for CloudGuard's focused rule set. Checkov, KICS, and Trivy are used as scanner baselines~\cite{checkov,kics,trivy}; a comparison is reported only where a documented native rule matches the same policy condition and IaC format. CloudGuard's evaluation asks whether its finding records, local review flow, and mappings can be traced across a small synthetic benchmark. It does not claim that existing scanners lack comparable capabilities.
+
+Two studies from the supplied reference list address neighboring cloud-security concerns: authentication across cloud--fog--device IoT environments~\cite{sukumar2026keymgmt} and conflict resolution in consumer-centric cloud forensics~\cite{sukumar2026forensics}. These works examine authentication and forensic processes, whereas CloudGuard checks selected properties in infrastructure templates before deployment. They provide context only and are not treated as IaC-analysis baselines.
+
+\section{Proposed Method}
+\subsection{Scope and Evidence Boundary}
+CloudGuard supports Terraform and CloudFormation~\cite{terraform,cloudformation} only. It does not support Helm or Kubernetes, does not execute changes against AWS, and does not claim general automatic program repair. The selected file is read in the browser, matched against deterministic rules, and rendered as a report, repair preview, and local policy decision.
+The evaluation is intentionally framed as an implementation study. It checks whether the selected predicates, evidence records, metric pipeline, baseline normalization, and controlled review workflow operate consistently on the retained benchmark. It does not claim user-study evidence, production generalization, calibrated risk prediction, or validated automatic repair.
+
+\subsection{Comparison with Existing Analyzers}
+CloudGuard does not treat a similar rule name as proof of equivalence with another scanner. A comparison is made only when a native rule's documented condition matches a CloudGuard predicate for the same resource and format. This semantic mapping is retained as an auditable record and is later used to calculate coverage and mapped metrics separately.
+
+\subsection{System Design}
+The user selects a \texttt{.tf}, \texttt{.yaml}, \texttt{.yml}, or \texttt{.json} file, or loads the built-in vulnerable sample. The browser places the text in the editor, and matching rules become finding records. The report shows the findings, a 0--100 heuristic score, remediation guidance, a repair preview for supported source patterns, and a configurable local policy decision. The analysis runs locally in the browser and requires no cloud credentials.
+
+The implementation defines five policy conditions: POL\_AWS\_S3\_PUBLIC, POL\_AWS\_RDS\_PUBLIC, POL\_AWS\_SG\_UNRESTRICTED, POL\_AWS\_IAM\_WILDCARD, and POL\_AWS\_RDS\_ENCRYPTION. The selected controls are aligned with AWS security guidance~\cite{awswell,s3public,rdsnetwork,sg-rules,iam-action}. The score begins at 100 and subtracts 28, 25, 18, 18, and 14 points for these findings, respectively. These deductions are CloudGuard-defined heuristic weights selected to provide transparent relative prioritization; they are not calibrated probabilities of compromise.
+
+\subsection{Policy Semantics and Risk Computation}
+The matcher applies deterministic text patterns intended to identify selected resource-property conditions. It scans source text for Terraform assignments such as \texttt{acl = "public-read"}, \texttt{publicly\_accessible = true}, \texttt{storage\_encrypted = false}, \texttt{cidr\_blocks = ["0.0.0.0/0"]}, and wildcard IAM actions, together with corresponding CloudFormation properties. The S3 ACL value is treated as a potential public-access misconfiguration indicator, not proof of effective external accessibility. Similarly, \texttt{publicly\_accessible = true} is an Amazon Relational Database Service (RDS) public-access flag, not proof that the database is reachable from the public Internet; effective reachability also depends on network configuration. The CIDR expression is not context-parsed as ingress; an identical literal in egress, comments, or unrelated text could be matched. Comments are not stripped, and variables, modules, intrinsic functions, indirection, and unsupported syntax are not resolved. Missing or ambiguous properties are not silently converted into violations.
+
+For a file containing findings $v_1,\ldots,v_n$, the displayed score is
+\begin{equation}
+S=\max\left(0,100-\sum_{i=1}^{n}w(v_i)\right),
+\end{equation}
+where $w(v_i)$ is the configured heuristic deduction for the policy family. In the current browser implementation, the rule matcher emits at most one finding per policy SID for a file, so repeated text matches within the same policy family do not create repeated deductions. The maximum operation prevents a negative display score. This design makes the reasoning inspectable: a reviewer can identify the finding, read its source evidence, and reproduce the deduction. The score is intentionally not interpreted as a probability, expected loss, or compliance percentage.
+
+\subsection{Design Principles}
+Each finding retains a stable SID, source evidence, severity, heuristic deduction, and remediation guidance. Detection is separated from change approval, and every operation is local and reversible: a reviewer can inspect the input, preview a limited transformation, re-scan a copy, download it, or reject it without modifying cloud resources.
+
+\begin{table}[htbp]
+\centering
+\caption{Implemented CloudGuard Policies and Deductions}
+\label{tab:policies}
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabularx}{\columnwidth}{>{\raggedright\arraybackslash}p{0.30\columnwidth}>{\raggedright\arraybackslash}X>{\centering\arraybackslash}p{0.13\columnwidth}>{\centering\arraybackslash}p{0.09\columnwidth}}
+\toprule
+\textbf{Policy ID} & \textbf{Condition} & \textbf{Severity} & \textbf{Points}\\
+\midrule
+\shortstack[l]{\texttt{POL\_AWS\_S3\_}\\\texttt{PUBLIC}} & S3 public-ACL indicator & Critical & 28\\
+\shortstack[l]{\texttt{POL\_AWS\_RDS\_}\\\texttt{PUBLIC}} & RDS public-access flag enabled & Critical & 25\\
+\shortstack[l]{\texttt{POL\_AWS\_SG\_}\\\texttt{UNRESTRICTED}} & Unrestricted ingress-CIDR text pattern & High & 18\\
+\shortstack[l]{\texttt{POL\_AWS\_IAM\_}\\\texttt{WILDCARD}} & Wildcard IAM actions & High & 18\\
+\shortstack[l]{\texttt{POL\_AWS\_RDS\_}\\\texttt{ENCRYPTION}} & Disabled encryption & High & 14\\
+\bottomrule
+\end{tabularx}
+\setlength{\tabcolsep}{2.8pt}
+\end{table}
+Table~\ref{tab:policies} defines the complete policy surface evaluated in this paper. The fixed identifiers make the same five conditions traceable across the interface, benchmark labels, normalized scanner records, risk deductions, and remediation guidance. The points are heuristic prioritization weights, so their purpose is to order review attention rather than to estimate breach probability.
+
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=3pt and 3pt,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=0.48cm, text width=1.34cm, font=\scriptsize, fill=blue!6, inner xsep=2pt, inner ysep=2pt},
+  rescan/.style={box, text width=1.68cm, fill=green!8},
+  decision/.style={draw, diamond, aspect=2.0, align=center, inner sep=1pt, font=\scriptsize, fill=orange!12},
+  arrow/.style={-{Latex[length=1.5mm]}, thick}
+]
+\node[box] (input) {Source\\file};
+\node[box, right=of input] (detect) {Policy\\rules};
+\node[box, right=of detect] (explain) {Finding, SID,\\evidence};
+\node[box, right=of explain] (repair) {Guidance or\\preview};
+\node[decision, right=of repair] (gate) {ALLOW /\\BLOCK};
+\draw[arrow] (input) -- (detect);
+\draw[arrow] (detect) -- (explain);
+\draw[arrow] (explain) -- (repair);
+\node[rescan, below=5pt of repair] (rescan) {Current findings\\or re-scan\\modified copy};
+\draw[arrow] (repair) -- (rescan);
+\draw[arrow] (rescan.east) -| (gate.south);
+\end{tikzpicture}
+}%
+\caption{CloudGuard workflow from source input to local policy-gated review.}
+\label{fig:architecture}
+\end{figure}
+
+Architecturally, the browser prototype separates five logical responsibilities: local source input, deterministic SID-level policy detection, evidence and heuristic risk prioritization, repair guidance with re-scanning, and the final local \texttt{ALLOW}/\texttt{BLOCK} policy decision. These are logical responsibilities within one prototype, not independently deployed services.
+
+\subsection{Repair and Local Policy Controls}
+The implementation separates detection from change approval. For a limited set of source patterns, CloudGuard creates a controlled deterministic repair preview, re-scans the preview, and permits the user to download the repaired copy. Ambiguous access-control findings are not given invented replacements: the interface supplies copyable manual guidance for selecting an approved CIDR, security-group reference, or least-privilege IAM action set.
+
+The local policy gate evaluates the findings from the selected source file or its re-scanned modified copy against a user-selected severity threshold. A finding at or above the threshold produces \texttt{BLOCK}; otherwise the result is \texttt{ALLOW}. The repository exposes the same decision through a local gate script that could be wrapped by CI, but CI integration is not validated. The gate blocks a proposed configuration review; it does not deploy to AWS and does not replace native IaC validation.
+
+A developer selects a source file, inspects findings and evidence, and uses the score and severity to prioritize review. A supported source pattern can produce a separate repair preview for re-scanning; ambiguous access-control changes stop at copyable guidance. The workflow is local and auditable, but it does not replace code review or deployment testing.
+
+\section{Experimental Setup}
+The research package contains a 50-manifest project-team synthetic mutation benchmark: 25 Terraform and 25 CloudFormation manifests, with 70 labelled policy-instance pairs. A policy instance associates a file, resource, format, policy SID, expected violation label, and severity. This prevents the evaluation from treating one file as a single result when several policies occur in the same file. In the frozen benchmark, each file contains one relevant resource for each represented policy family, and an audit of the retained consensus file found 70 rows with no repeated file--policy-SID pair. The current implementation emits at most one prediction per file and policy SID, and the scoring join uses that same file--SID key; therefore, the implementation and evaluation units are consistent for this benchmark. Multi-resource files containing repeated instances of the same SID remain an identified extension for future evaluation.
+
+The labels were produced by the project team using predefined criteria. Two reviewer files are retained as an audit trail, but the collection process is not documented as independent blinded annotation. Therefore, this paper does not report Cohen's kappa or claim inter-rater reliability. The benchmark is suitable for regression testing and implementation sanity checks, but not for generalization to arbitrary production configurations.
+
+Results are regenerated from retained labels and predictions. The public repository is \url{https://github.com/duday8329-ai/cloudguard-research}.
+
+\subsection{Threat Model and Non-Goals}
+The threat model is configuration-level misconfiguration before cloud deployment. The prototype assumes a local Terraform or CloudFormation file, not AWS accounts, runtime logs, identity data, network telemetry, or state files; it therefore cannot detect runtime compromise, drift, or interactions requiring a provider semantic model. CloudGuard is not a replacement for Checkov, KICS, Trivy, native validation, change-set review, or organizational approval, and it does not claim complete AWS coverage or safe automatic repair.
+
+\subsection{Metric Definitions}
+For CloudGuard, each policy-instance prediction is compared with the expected violation label. Precision, recall, and F1 are calculated as
+\begin{equation}
+\mathrm{Precision}=\frac{TP}{TP+FP}, \qquad
+\mathrm{Recall}=\frac{TP}{TP+FN}.
+\end{equation}
+\begin{equation}
+F1=2\frac{\mathrm{Precision}\times\mathrm{Recall}}
+{\mathrm{Precision}+\mathrm{Recall}}.
+\end{equation}
+Baseline analyzer metrics are calculated only after validated semantic mappings are established. Unmapped policy-format pairs are excluded from the mapped denominator and reported as coverage limitations, not as true negatives. Latency is measured over repeated local analyzer runs and reported with the environment and trial count.
+
+\subsection{Scanner Normalization Protocol}
+The retained baseline runs used Checkov 3.3.22, KICS 2.1.20, and Trivy 0.74.0 on the same frozen benchmark files. Native outputs were retained before normalization, and the mapping file records the tool rule identifier, format, CloudGuard SID, and mapping status. The unmapped pairs are listed in that file: Checkov and KICS have no validated CloudFormation IAM-wildcard mapping, while Trivy has no validated IAM-wildcard mapping for either format. The reported comparison is therefore a versioned, coverage-led synthetic comparison rather than an assertion that the tools are interchangeable.
+The baseline comparison uses a two-stage process. First, the native output of each scanner is retained without editing. Second, a normalization record maps a native rule identifier to a CloudGuard SID only when the rule's documented condition matches the CloudGuard predicate for the same resource and format. Name similarity alone is not sufficient evidence for a mapping. For example, a scanner rule about public S3 access can map to \texttt{POL\_AWS\_S3\_PUBLIC} only when its trigger condition corresponds to the public-access condition used by the benchmark. A rule that reports a broader or different condition remains unmapped.
+
+CloudGuard's actual scoring script joins predictions and labels by $\langle\text{file\_id},\text{policy\_sid}\rangle$ because the prototype prediction record does not include a resource ID. The benchmark has no repeated file--policy-SID pair, so this key is unambiguous for the current run. Baseline normalization retains $\text{resource\_id}$ when a tool provides it and uses the file--SID fallback when it does not; the mapping artifact records this limitation. The join produces TP, FP, FN, or TN. Coverage is computed separately as
+\begin{equation}
+\mathrm{Coverage}=\frac{\text{mapped policy instances}}{\text{all labelled policy instances}}.
+\end{equation}
+This separation prevents an absent scanner rule from being mistaken for a correct negative prediction. It also explains why a tool can have perfect mapped F1 while still covering fewer policy instances than CloudGuard.
+
+\subsection{Reproducibility and Audit Trail}
+The repository stores the benchmark files, policy-instance labels, reviewer files, SID mapping, raw scanner outputs, normalized predictions, confusion matrices, latency trials, remediation records, and generated summaries in separate directories. The reproduction script reads these artifacts rather than accepting manually typed values for the reported tables. Each result should therefore be traceable from a table cell to a raw prediction and then to a benchmark row. The package records the local Python version, operating system, trial count, and benchmark status so that a future run can distinguish a reproduced sanity result from a new experiment.
+
+\begin{lstlisting}[caption={Example insecure Terraform ingress configuration.},label={lst:insecure}]
+resource "aws_security_group" "bastion_ingress" {
+  ingress {
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+\end{lstlisting}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=4pt,
+  benchstep/.style={draw, rounded corners=2pt, align=center, minimum height=0.42cm, text width=2.45cm, font=\scriptsize, fill=blue!6},
+  arrow/.style={-{Latex[length=1.5mm]}, thick}
+]
+\node[benchstep] (a) {Frozen benchmark files};
+\node[benchstep, below=of a] (b) {Ground truth\\policy-instance labels};
+\node[benchstep, below=of b] (c) {Raw scanner outputs};
+\node[benchstep, below=of c] (d) {Rule-ID mapping\\to CloudGuard SID};
+\node[benchstep, below=of d] (e) {Normalized predictions};
+\node[benchstep, below=of e] (f) {TP, FP, FN, TN};
+\node[benchstep, below=of f, fill=green!8] (g) {Precision, recall, F1, coverage};
+\draw[arrow] (a) -- (b);
+\draw[arrow] (b) -- (c);
+\draw[arrow] (c) -- (d);
+\draw[arrow] (d) -- (e);
+\draw[arrow] (e) -- (f);
+\draw[arrow] (f) -- (g);
+\end{tikzpicture}
+\caption{Reproducible benchmark calculation pipeline.}
+\label{fig:benchmark-pipeline}
+\end{figure}
+Figure~\ref{fig:benchmark-pipeline} shows how the reported metrics are produced. Raw tool output is retained first, semantic mapping is recorded separately, and only then are predictions joined with the policy-instance labels. This ordering keeps scanner coverage distinct from correctness on the mapped subset.
+
+\subsection{Worked Policy-Instance Example}
+Consider Terraform file \texttt{tf\_006}, which contains
+\texttt{publicly\_accessible = true} and
+\texttt{storage\_encrypted = true}. The first value violates
+\texttt{POL\_AWS\_RDS\_PUBLIC}, so its expected label is one. The second value
+satisfies the safe encryption condition, so its expected label for
+\texttt{POL\_AWS\_RDS\_ENCRYPTION} is zero. The same source is then scanned by
+CloudGuard, Checkov, KICS, and Trivy. Native rule identifiers are mapped only
+when their conditions match the CloudGuard policy definition. Thus, the
+ground-truth label is determined before scanner output is scored.
+
+\begin{table}[t]
+\centering
+\caption{Worked Example for Terraform File \texttt{tf\_006}. CG = CloudGuard; CKV = Checkov.}
+\label{tab:worked-example}
+\scriptsize
+\setlength{\tabcolsep}{1.8pt}
+\begin{tabularx}{\columnwidth}{>{\raggedright\arraybackslash}p{0.24\columnwidth}>{\raggedright\arraybackslash}X>{\centering\arraybackslash}p{0.07\columnwidth}*{4}{>{\centering\arraybackslash}p{0.06\columnwidth}}}
+\toprule
+\shortstack[l]{\textbf{Policy}} & \shortstack[l]{\textbf{Source}\\\textbf{condition}} & \textbf{Truth} & \textbf{CG} & \textbf{CKV} & \textbf{KICS} & \textbf{Trivy}\\
+\midrule
+RDS public-access flag & \shortstack[l]{\texttt{publicly\_accessible=}\\\texttt{true}} & 1 & 1 & 1 & 1 & 1\\
+RDS encryption & \shortstack[l]{\texttt{storage\_encrypted=}\\\texttt{true}} & 0 & 0 & 0 & 0 & 0\\
+\bottomrule
+\end{tabularx}
+\setlength{\tabcolsep}{2.8pt}
+\end{table}
+Table~\ref{tab:worked-example} illustrates how the expected label is determined before scanner results are scored. The public RDS setting is a violation, while the enabled encryption setting is a safe value. The same policy-instance keys are then used to compare CloudGuard and the external scanners.
+
+\section{Results}
+The CloudGuard sanity run generated 30 true positives, no false positives, no false negatives, and 40 true negatives over 70 policy-instance labels. Precision, recall, and F1 are all 1.0000. Because the mutation cases were designed to exercise the same five prototype rules, this result is expected to be optimistic. It demonstrates that the pipeline, labels, predictions, and metric generation work together; it does not demonstrate perfect performance on unseen AWS IaC. The zero false positives apply only to the retained benchmark and do not establish a false-positive rate for comments, unrelated text, or context-sensitive configurations.
+
+\begin{table}[htbp]
+\centering
+\caption{Reproducible Results Currently Available}
+\label{tab:results}
+\scriptsize
+\begin{tabularx}{\columnwidth}{lYY}
+\toprule
+\textbf{Metric} & \textbf{Measured Value} & \textbf{Interpretation}\\
+\midrule
+Manifests & 50 & 25 Terraform + 25 CloudFormation synthetic mutations\\
+Policy instances & 70 & Project-team labels at policy-instance level\\
+TP / FP / FN / TN & 30 / 0 / 0 / 40 & Generated CloudGuard sanity matrix\\
+Precision / Recall / F1 & 1.0000 / 1.0000 / 1.0000 & Optimistic synthetic result; not generalization evidence\\
+Latency & 10 trials; median 180.761 ms; nearest-rank p95 234.185 ms & Local Windows prototype measurement\\
+\bottomrule
+\end{tabularx}
+\end{table}
+Table~\ref{tab:results} summarizes the measurements that can be reproduced from the retained artifacts. The perfect classification values are limited to the synthetic cases designed around the five rules, whereas the latency value is a local environment measurement and should not be interpreted as a cloud-scale throughput result.
+
+The implementation demonstrates an explainability workflow by presenting each finding with a stable policy ID, severity, source evidence, risk deduction, control reference, and remediation guidance. This is an interface and traceability demonstration, not a user-study measure of explainability or usability. Raw baseline scans for Checkov, KICS, and Trivy are retained, but this paper makes no broad superiority claim. Comparative metrics require validated semantic mappings for the compared policy instances.
+
+\subsection{Mapped Baseline Comparison}
+The research package also retains baseline runs from Checkov, KICS, and Trivy. Their findings were normalized to CloudGuard policy SIDs only when the project team documented a semantic match for the frozen benchmark. Unmapped policy-format pairs were excluded from the denominator rather than counted as negative findings. Table~\ref{tab:baselines} reports the resulting synthetic comparison.
+
+\begin{table}[t]
+\centering
+\caption{Coverage-led baseline comparison on the synthetic benchmark. Mapped coverage is primary; precision, recall, and F1 are calculated only on the mapped subset.}
+\label{tab:baselines}
+\scriptsize
+\begin{tabularx}{\columnwidth}{lYccc}
+\toprule
+\textbf{Tool} & \textbf{Mapped coverage (n/70)} & \textbf{Mapped P} & \textbf{Mapped R} & \textbf{Mapped F1}\\
+\midrule
+CloudGuard & 70/70 & 1.0000 & 1.0000 & 1.0000\\
+Checkov & 65/70 & 1.0000 & 1.0000 & 1.0000\\
+KICS & 65/70 & 1.0000 & 1.0000 & 1.0000\\
+Trivy & 60/70 & 1.0000 & 1.0000 & 1.0000\\
+\bottomrule
+\end{tabularx}
+\end{table}
+Coverage denotes policy instances for which a validated semantic rule mapping exists; precision, recall, and F1 are calculated only on the mapped subset. Unmapped instances are excluded, not counted as true negatives. Table~\ref{tab:baselines} therefore supports a coverage-led comparison and does not establish superiority among the tools.
+
+\subsection{Latency and Component Sensitivity}
+Ten local CloudGuard trials gave a median processing time of 180.761 ms and a nearest-rank p95 time of 234.185 ms on Windows 11 with Python 3.13.15. Each trial timed \texttt{run\_cloudguard.py}, including scanning all 50 files and writing the prediction CSV; browser rendering was not timed. The script uses nearest-rank p95, $x_{\lceil0.95n\rceil}$ after sorting, so the ten-trial estimate selects the maximum and remains exploratory. Individual measurements are retained in \texttt{results/latency/cloudguard.csv}. Removing any one policy family reduced F1 from 1.0000 to 0.8889 and recall from 1.0000 to 0.8000.
+
+\section{Discussion}
+Within the frozen benchmark, the predicates reproduced the selected mutations and the metric pipeline was internally consistent. The perfect classification values are an implementation sanity result, not evidence of production accuracy; the coverage-led baseline table also does not establish superiority. The contribution is a traceability workflow that links a SID to evidence, severity, heuristic risk deduction, control reference, and guidance, not a measured usability result. The 30/30 result refers to the offline source-replacement experiment and its structural and target-rule-absence checks, not to 30 browser repair previews. Sustainability benefits, developer time, and energy use were not measured.
+
+\subsection{Remediation Validation}
+The 30-case remediation experiment was performed by an offline script that applies predefined source-pattern replacements to positive synthetic benchmark cases. Each replacement is checked for structural integrity and for the absence of the target policy pattern after modification. This experiment is separate from the browser repair interface. The browser interface provides deterministic repair previews for public S3 access indicators, RDS public-access flags, and disabled RDS encryption; unrestricted ingress and wildcard IAM cases remain subject to manual review.
+
+The substitutions used in the offline experiment are controlled test transformations and are not necessarily appropriate for every deployment. In particular, replacing an unrestricted CIDR or wildcard IAM action with a fixed value does not prove that the result matches the application's intended network access or least-privilege requirements. The 30/30 result therefore measures success on the experiment's structural and target-rule checks, not semantic validity, deployment safety, or general automatic-repair quality.
+
+\subsection{Leave-One-Policy-Out Ablation}
+\begin{samepage}
+The full system produced precision 1.0000, recall 1.0000, and F1 1.0000. Removing any one of the five policy rules produced precision 1.0000, recall 0.8000, and F1 0.8889, with six false negatives. Each of the five policy families contributes six positive cases in the synthetic benchmark. These results show sensitivity to removal of individual rules within the synthetic benchmark, not general model robustness.
+\end{samepage}
+
+\subsection{Limitations and Evidence Boundary}
+The package contains no human-participant study, production configurations, native IaC validation logs, or large external benchmark. Repair is limited to controlled source-pattern previews, and pattern matching can miss variables, modules, intrinsic functions, indirection, or uncommon syntax. The score is a transparent prioritization aid, not a calibrated risk model.
+
+\section{Conclusion and Future Work}
+CloudGuard is a compact AWS IaC analyzer for local review of selected Terraform and CloudFormation conditions. It demonstrates stable policy identifiers, visible evidence, heuristic risk deductions, generated metrics, controlled remediation checks, and component sensitivity on a project-team synthetic benchmark. The results support regression testing and demonstration, not a production security guarantee. Future work should evaluate independently reviewed external configurations, validated semantic mappings across tools, native Terraform and CloudFormation validation, and measured developer or sustainability outcomes.
+
+\section*{Acknowledgment}
+The authors thank Mohan Babu University for providing the academic setting in which this prototype was developed. The authors received no external funding for the work reported in this paper.
+
+\begin{thebibliography}{17}
+\bibitem{checkov} Bridgecrew, ``Checkov Documentation,'' \url{https://www.checkov.io/}.
+\bibitem{kics} Checkmarx, ``KICS Documentation,'' \url{https://docs.kics.io/}.
+\bibitem{trivy} Aqua Security, ``Trivy Documentation,'' \url{https://trivy.dev/}.
+\bibitem{minna2026automated} F.~Minna, A.~Blaise, K.~Tuma, and F.~Massacci, ``Automated analysis of security policy violations in Helm charts,'' \emph{IEEE Trans. Dependable and Secure Computing}, vol.~23, no.~2, pp. 2519--2533, 2026, doi: 10.1109/TDSC.2025.3628213.
+\bibitem{chiari2022survey} M.~Chiari, M.~De Pascalis, and M.~Pradella, ``Static analysis of infrastructure as code: A survey,'' in \emph{Proc. 2022 IEEE 19th Int. Conf. Software Architecture Companion (ICSA-C)}, 2022, pp. 218--225, doi: 10.1109/ICSA-C54293.2022.00049.
+\bibitem{rahman2019sins} A.~Rahman, C.~Parnin, and L.~Williams, ``The seven sins: Security smells in infrastructure as code scripts,'' in \emph{Proc. IEEE/ACM 41st Int. Conf. Software Engineering}, 2019, pp. 164--175, doi: 10.1109/ICSE.2019.00033.
+\bibitem{dai2020risky} T.~Dai, A.~Karve, G.~Koper, and S.~Zeng, ``Automatically detecting risky scripts in infrastructure code,'' in \emph{Proc. ACM Symp. Cloud Computing}, 2020, pp. 358--371, doi: 10.1145/3419111.3421303.
+\bibitem{ntentos2022conformance} E.~Ntentos, U.~Zdun, G.~Falazi, U.~Breitenbücher, and F.~Leymann, ``Assessing architecture conformance to security-related practices in infrastructure as code based deployments,'' in \emph{Proc. IEEE Int. Conf. Services Computing}, 2022, pp. 123--133, doi: 10.1109/SCC55611.2022.00029.
+\bibitem{sukumar2026keymgmt} T.~Sukumar, C.~V.~Tharun, C.~Netaji, B.~V.~Kumar, and B.~P.~Sai, ``A robust key-management-based authentication scheme for cloud-fog-device frameworks in IoT,'' in \emph{Proc. 6th Int. Conf. Trends in Material Science and Inventive Materials (ICTMIM)}, 2026, pp. 1061--1065, doi: 10.1109/ICTMIM68190.2026.11507349.
+\bibitem{sukumar2026forensics} T.~Sukumar, R.~Pitchandi, K.~Saiteja, K.~Padmavathi, K.~Himakar, and K.~Rohit, ``AI-assisted conflict resolution framework for consumer-centric cloud forensics,'' in \emph{Proc. 7th Int. Conf. Intelligent Communication Technologies and Virtual Mobile Networks (ICICV)}, 2026, pp. 1804--1811, doi: 10.1109/ICICV68925.2026.11554582.
+\bibitem{terraform} HashiCorp, ``Terraform Language Documentation,'' \url{https://developer.hashicorp.com/terraform/language}.
+\bibitem{cloudformation} Amazon Web Services, ``AWS CloudFormation User Guide,'' \url{https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html}.
+\bibitem{awswell} Amazon Web Services, ``AWS Well-Architected Framework: Security Pillar,'' \url{https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/welcome.html}.
+\bibitem{s3public} Amazon Web Services, ``Blocking public access to your Amazon S3 storage,'' \url{https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html}.
+\bibitem{rdsnetwork} Amazon Web Services, ``Working with a DB instance in a VPC,'' \url{https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_VPC.WorkingWithRDSInstanceinaVPC.html}.
+\bibitem{sg-rules} Amazon Web Services, ``Security group rules for your VPC,'' \url{https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html}.
+\bibitem{iam-action} Amazon Web Services, ``IAM JSON policy elements: Action,'' \url{https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_action.html}.
+\end{thebibliography}
+
+\end{document}

@@ -1,1 +1,5 @@
-# CloudGuard\n\nReact/Vite frontend is in frontend/. FastAPI service entrypoint is backend/app/main.py; policy implementation remains in the existing cloudguard/ package and API compatibility module. Research artifacts and reproducibility scripts remain in their existing folders.\n\n## Run backend\nFrom the repository root: python -m pip install -r backend/requirements.txt, then python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000.\n\n## Run frontend\nFrom frontend/: npm install, then npm run dev. Vite proxies /api to localhost:8000.\n\nSee documentation/ and app/README.md for design limits and the existing full interface. Scores are heuristics; repairs require review; nothing deploys to AWS.\n
+# CloudGuard research repository
+
+The complete application and its separated project package are in CloudGuard_Project/. Research evidence remains in benchmark/, annotations/, experiments/, mappings/, results/, and scripts/. Conference assets remain at repository root and are also grouped in CloudGuard_Project/conference/.
+
+Run instructions for the project package are in CloudGuard_Project/README.md.

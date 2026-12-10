@@ -1,0 +1,1 @@
+React/Vite calls FastAPI REST endpoints. The service applies CloudGuard patterns, stores scan history in local SQLite, and provides evidence, heuristic scores, repair previews, rescans, a local gate, and reports. Research and conference files are grouped separately.\n

@@ -1,0 +1,1 @@
+import React from 'react';export default function ScanHistory({rows,open,refresh}){return <><h1>Scan history</h1><button onClick={refresh}>Refresh</button>{rows.map(x=><article key={x.id}><button onClick={()=>open(x.id)}>{new Date(x.created_at).toLocaleString()} · {x.file_count} files · {x.finding_count} findings</button></article>)}</>}

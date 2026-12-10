@@ -1,0 +1,1 @@
+import React from 'react';export default function RiskAssessment({scan}){return <><h1>Risk assessment</h1><p>Deductions support prioritization; they are not calibrated probabilities.</p>{scan?.files?.map(f=><article key={f.id}>{f.filename}: {f.score}/100</article>)}</>}

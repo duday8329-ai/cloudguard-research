@@ -1,0 +1,1 @@
+import React from 'react';export default function Reports({scan}){return <><h1>Reports</h1>{scan?<><a href={'/api/scans/'+scan.id+'/report.csv'}>Download CSV</a> · <a href={'/api/scans/'+scan.id+'/report.json'}>Download JSON</a></>:<p>Open a scan first.</p>}</>}
