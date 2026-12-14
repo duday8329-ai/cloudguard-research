@@ -1,0 +1,108 @@
+name: Reviewer 1 native IaC validation
+
+on:
+  push:
+    branches:
+      - reviewer1/external-validation-run
+    paths:
+      - 'reviewer_validation/**'
+      - '.github/workflows/reviewer-native-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-validation:
+    name: Validate isolated repair candidates (no deployment)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out reviewer evidence branch
+        uses: actions/checkout@v7
+
+      - name: Install pinned Terraform CLI
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Set up Python for cfn-lint
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Install cfn-lint
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install cfn-lint
+          terraform version | tee reviewer_validation/logs_terraform_version.txt
+          cfn-lint --version | tee reviewer_validation/logs_cfn_lint_version.txt
+
+      - name: Clone pinned full Terraform roots and substitute candidate files
+        shell: bash
+        run: |
+          set -u
+          mkdir -p reviewer_validation/logs
+          git clone --filter=blob:none https://github.com/tmknom/example-pragmatic-terraform.git /tmp/example-pragmatic-terraform
+          git -C /tmp/example-pragmatic-terraform checkout 7043f9216cf7fb55b3c5e9cd1926fe5da04a3ddb
+          cp reviewer_validation/repairs/candidates/TF001_repaired_3.tf /tmp/example-pragmatic-terraform/06/3.tf
+
+          git clone --filter=blob:none https://github.com/bridgecrewio/terragoat.git /tmp/terragoat
+          git -C /tmp/terragoat checkout 729f8da62c6a85ce4af5ad3d123de97776d954c4
+          cp reviewer_validation/repairs/candidates/TF003_repaired_db-app.tf /tmp/terragoat/terraform/aws/db-app.tf
+
+      - name: Run Terraform fmt, init and validate on complete roots
+        shell: bash
+        run: |
+          set +e
+          mkdir -p reviewer_validation/logs
+          printf 'target,command,status,exit_code,version,log_file\n' > reviewer_validation/logs/terraform_results.csv
+          VERSION="$(terraform version | head -n 1)"
+          run_check() {
+            target="$1"; workdir="$2"; label="$3"; shift 3
+            logfile="reviewer_validation/logs/$label.log"
+            (cd "$workdir" && "$@") > "$logfile" 2>&1
+            code=$?
+            if [ "$code" -eq 0 ]; then status=PASS; else status=FAIL; fi
+            printf '"%s","%s","%s","%s","%s","%s"\n' "$target" "$*" "$status" "$code" "$VERSION" "$logfile" >> reviewer_validation/logs/terraform_results.csv
+            echo "$target $status exit=$code"
+          }
+          run_check TF001 /tmp/example-pragmatic-terraform/06 fmt 'tf001_fmt' terraform fmt -check -recursive
+          run_check TF001 /tmp/example-pragmatic-terraform/06 init 'tf001_init' terraform init -backend=false -input=false
+          run_check TF001 /tmp/example-pragmatic-terraform/06 validate 'tf001_validate' terraform validate -no-color
+          run_check TF003 /tmp/terragoat/terraform/aws fmt 'tf003_fmt' terraform fmt -check -recursive
+          run_check TF003 /tmp/terragoat/terraform/aws init 'tf003_init' terraform init -backend=false -input=false
+          run_check TF003 /tmp/terragoat/terraform/aws validate 'tf003_validate' terraform validate -no-color
+          exit 0
+
+      - name: Run cfn-lint on actual CloudFormation candidate copies
+        shell: bash
+        run: |
+          set +e
+          mkdir -p reviewer_validation/logs
+          printf 'target,command,status,exit_code,version,log_file\n' > reviewer_validation/logs/cfn_lint_results.csv
+          VERSION="$(cfn-lint --version 2>&1 | head -n 1)"
+          for file in reviewer_validation/repairs/candidates/CFN001_repaired_pipeline.yml reviewer_validation/repairs/candidates/CFN002_repaired_rds-sql.template; do
+            name="$(basename "$file")"
+            logfile="reviewer_validation/logs/cfn_$name.log"
+            cfn-lint "$file" > "$logfile" 2>&1
+            code=$?
+            if [ "$code" -eq 0 ]; then status=PASS; else status=FAIL; fi
+            printf '"%s","cfn-lint %s","%s","%s","%s","%s"\n' "$name" "$file" "$status" "$code" "$VERSION" "$logfile" >> reviewer_validation/logs/cfn_lint_results.csv
+            echo "$name $status exit=$code"
+          done
+          exit 0
+
+      - name: Upload complete native-validation logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cloudguard-reviewer1-native-validation-${{ github.run_id }}
+          path: |
+            reviewer_validation/logs/
+            reviewer_validation/logs_terraform_version.txt
+            reviewer_validation/logs_cfn_lint_version.txt
+          if-no-files-found: warn
+          retention-days: 30
