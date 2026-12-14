@@ -10,9 +10,9 @@ Parameters:
   DBUsername:
     Type: String
 
-  DBPassword:
+  DBSecretArn:
     Type: String
-    NoEcho: true
+    Description: ARN of the Secrets Manager secret containing the database password in a JSON key named password
 
   VPC:
     Description: ID Of the OnPrem VPC
@@ -50,7 +50,7 @@ Resources:
       Engine: !Ref Engine
       EngineVersion: !Ref EngineVersion
       LicenseModel: license-included
-      MasterUserPassword: !Ref DBPassword # pragma: allowlist secret
+      MasterUserPassword: !Sub '{{resolve:secretsmanager:${DBSecretArn}:SecretString:password}}'
       MasterUsername: !Ref DBUsername
       MultiAZ: false
       PubliclyAccessible: false
