@@ -1,0 +1,27 @@
+{
+  "status": "RAW_PATTERN_REPLAY_COMPLETED_NOT_ACCURACY_EVALUATION",
+  "source_files": 15,
+  "terraform": 8,
+  "cloudformation": 7,
+  "repositories": 8,
+  "sha256_hashes_recorded": 15,
+  "files_with_hits": 10,
+  "total_file_policy_hits": 13,
+  "hits_by_policy": {
+    "POL_AWS_S3_PUBLIC": 2,
+    "POL_AWS_RDS_PUBLIC": 2,
+    "POL_AWS_SG_UNRESTRICTED": 7,
+    "POL_AWS_IAM_WILDCARD": 1,
+    "POL_AWS_RDS_ENCRYPTION": 1
+  },
+  "accuracy_metrics": {
+    "TP": null,
+    "FP": null,
+    "FN": null,
+    "TN": null,
+    "precision": null,
+    "recall": null,
+    "F1": null
+  },
+  "explanation": "No independent adjudicated labels are available. These are raw predicate matches, not true positives or measured detection accuracy."
+}
