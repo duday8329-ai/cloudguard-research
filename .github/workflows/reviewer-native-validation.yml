@@ -118,7 +118,7 @@ jobs:
           from pathlib import Path
           path = Path("/tmp/terragoat/terraform/aws/providers.tf")
           source = path.read_text()
-          source = source.replace('provider "aws" {', 'provider "aws" {\\n  version = "~> 2.70.0"', 1)
+          source = source.replace('provider "aws" {', 'provider "aws" {\n  version = "~> 2.70.0"', 1)
           path.write_text(source)
           PY
           VERSION="$(terraform version | head -n 1)"
@@ -127,8 +127,8 @@ jobs:
           init_code=$?
           (cd /tmp/terragoat/terraform/aws && terraform validate -no-color) > reviewer_validation/logs/tf003_validate_aws_2_70.log 2>&1
           validate_code=$?
-          printf '"TF003_AWS_2_70","terraform init -backend=false -input=false -upgrade","%s","%s","%s","%s"\\n' "$([ "$init_code" -eq 0 ] && echo PASS || echo FAIL)" "$init_code" "$VERSION (AWS provider ~>2.70.0)" "reviewer_validation/logs/tf003_init_aws_2_70.log" >> reviewer_validation/logs/terraform_results.csv
-          printf '"TF003_AWS_2_70","terraform validate -no-color","%s","%s","%s","%s"\\n' "$([ "$validate_code" -eq 0 ] && echo PASS || echo FAIL)" "$validate_code" "$VERSION (AWS provider ~>2.70.0)" "reviewer_validation/logs/tf003_validate_aws_2_70.log" >> reviewer_validation/logs/terraform_results.csv
+          printf '"TF003_AWS_2_70","terraform init -backend=false -input=false -upgrade","%s","%s","%s","%s"\n' "$([ "$init_code" -eq 0 ] && echo PASS || echo FAIL)" "$init_code" "$VERSION (AWS provider ~>2.70.0)" "reviewer_validation/logs/tf003_init_aws_2_70.log" >> reviewer_validation/logs/terraform_results.csv
+          printf '"TF003_AWS_2_70","terraform validate -no-color","%s","%s","%s","%s"\n' "$([ "$validate_code" -eq 0 ] && echo PASS || echo FAIL)" "$validate_code" "$VERSION (AWS provider ~>2.70.0)" "reviewer_validation/logs/tf003_validate_aws_2_70.log" >> reviewer_validation/logs/terraform_results.csv
 
       - name: Run cfn-lint on actual CloudFormation candidate copies
         if: always()
