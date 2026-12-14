@@ -69,7 +69,7 @@ def candidates(repo_dir: Path, fmt: str) -> list[Path]:
         if not p.is_file() or p.suffix.lower() not in ext:
             continue
         rel = p.relative_to(repo_dir)
-        if set(rel.parts[:-1]) & SKIP_PARTS:
+        if {part.lower() for part in rel.parts[:-1]} & SKIP_PARTS:
             continue
         if fmt == "CloudFormation":
             name = p.name.lower()
