@@ -1,0 +1,41 @@
+name: Collect expanded CloudGuard corpus
+
+on:
+  push:
+    branches:
+      - reviewer1/external-validation-run
+    paths:
+      - 'reviewer_validation/scripts/collect_expanded_corpus.py'
+      - '.github/workflows/collect-expanded-corpus.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    name: Collect pinned 100 Terraform + 100 CloudFormation files
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out pinned research branch
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.13'
+
+      - name: Record Git version
+        run: git --version | tee reviewer_validation/git_version.txt
+
+      - name: Collect, pin, deduplicate and hash source files
+        run: python reviewer_validation/scripts/collect_expanded_corpus.py
+
+      - name: Upload expanded corpus and blind review sheets
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: cloudguard-expanded-corpus-100-terraform-100-cloudformation
+          path: reviewer_validation/expanded_corpus/
+          if-no-files-found: error
+          retention-days: 90
