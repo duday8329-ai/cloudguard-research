@@ -1,16 +1,12 @@
 target,tool,version,command,status,exit_code,details
-TF001,Terraform,1.17.3,terraform fmt -check -recursive,PASS,0,Full pinned project root; repair candidate substituted
-TF001,Terraform,1.17.3,terraform init -backend=false -input=false,PASS,0,Full pinned project root; repair candidate substituted
-TF001,Terraform,1.17.3,terraform validate -no-color,PASS,0,Full pinned project root; repair candidate substituted
-TF003,Terraform,1.17.3,terraform fmt -check -recursive,FAIL,3,Pre-existing formatting differences across source files
-TF003,Terraform,1.17.3,terraform init -backend=false -input=false,FAIL,1,Pre-existing invalid quoted type constraints in consts.tf; unchanged baseline also fails
-TF003,Terraform,1.17.3,terraform validate -no-color,FAIL,1,Same pre-existing quoted type constraint errors
-TF003 baseline,Terraform,1.17.3,terraform init + validate,FAIL,1,Unmodified pinned source baseline fails on consts.tf quoted type constraints
-TF003,Terraform,0.12.31,terraform fmt -check -recursive,PASS,0,Legacy Terraform generation; project format check passed
-TF003,Terraform,0.12.31,terraform init -backend=false -input=false,PASS,0,Unpinned AWS provider resolved to v6.75.0
-TF003,Terraform 0.12.31 + AWS provider 6.75.0,0.12.31 / 6.75.0,terraform validate -no-color,FAIL,1,Provider schema rejects name and requires engine in existing resources
-TF003,Terraform 0.12.31 + AWS provider 2.70.4,0.12.31 / 2.70.4,terraform init -backend=false -input=false -upgrade,PASS,0,Legacy provider installed in isolated working copy
-TF003,Terraform 0.12.31 + AWS provider 2.70.4,0.12.31 / 2.70.4,terraform validate -no-color,FAIL,1,Provider schema rejects tags on aws_iam_instance_profile and allocated_storage on aws_rds_cluster in existing source resources
-CFN001,cfn-lint,1.63.0,cfn-lint --non-zero-exit-code error,PASS_WITH_WARNINGS,0,W3045 legacy AccessControl; W3005 redundant DependsOn; residual aws s3 cp --acl public-read means semantic repair incomplete
-CFN002,cfn-lint,1.63.0,cfn-lint --non-zero-exit-code error,PASS_WITH_WARNINGS,0,W1011 secret parameter should use dynamic reference
-CFN001/CFN002,AWS CloudFormation ValidateTemplate,NOT_RUN,not run,SKIPPED,,AWS CLI/API validation not executed
+TF001,Terraform,1.17.3,terraform fmt -check -recursive,PASS,0,Full pinned upstream root with repaired ACL candidate substituted
+TF001,Terraform,1.17.3,terraform init -backend=false -input=false,PASS,0,Full pinned upstream root with repaired ACL candidate substituted
+TF001,Terraform,1.17.3,terraform validate -no-color,PASS,0,Full pinned upstream root with repaired ACL candidate substituted
+TF003 full root,Terraform,1.17.3,terraform fmt -check -recursive,FAIL,3,Pre-existing formatting differences in pinned legacy project
+TF003 full root,Terraform,1.17.3,terraform init -backend=false -input=false,FAIL,1,Pre-existing quoted type constraints in consts.tf; unchanged baseline fails
+TF003 full root,Terraform,0.12.31 + AWS provider 2.70.4,terraform init and validate,FAIL,1,Unrelated legacy aws_iam_instance_profile.tags and aws_rds_cluster.allocated_storage schema errors
+TF003 RDS resource scope,Terraform,0.12.31 + AWS provider 2.70.4,terraform init -backend=false -input=false,PASS,0,Isolated harness derived from repaired aws_db_instance resource properties
+TF003 RDS resource scope,Terraform,0.12.31 + AWS provider 2.70.4,terraform validate -no-color,PASS,0,Edited resource schema valid; not a full project validation
+CFN001,cfn-lint,1.63.0,cfn-lint --non-zero-exit-code error,PASS,0,No warning/error output; private S3 origin with CloudFront OAC and no public ACL upload
+CFN002,cfn-lint,1.63.0,cfn-lint --non-zero-exit-code error,PASS,0,No warning/error output; Secrets Manager dynamic reference for RDS password
+CFN001/CFN002,AWS CloudFormation ValidateTemplate,NOT_RUN,not run,SKIPPED,,No AWS API validation attempted
