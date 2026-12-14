@@ -29,7 +29,7 @@ RULES = {
     "POL_AWS_IAM_WILDCARD": re.compile(r""""action"\s*:\s*"\*"|action\s*=\s*"\*"|action\s*:\s*['"]?\*['"]?""", re.I),
     "POL_AWS_RDS_ENCRYPTION": re.compile(r"storage_encrypted\s*=\s*false|storageencrypted:\s*false", re.I),
 }
-SKIP_PARTS = {".git", ".terraform", ".github", "node_modules", "vendor", "test", "tests", "fixtures", "fixture", "example_parameters", "events", "src"}
+SKIP_PARTS = {".git", ".terraform", ".github", "node_modules", "vendor", "test", "tests", "fixtures", "fixture", "example_parameters", "events", "src", "macrosexamples", "customresources", "parameters"}
 
 def run(cmd: list[str], cwd: Path | None = None) -> str:
     p = subprocess.run(cmd, cwd=cwd, text=True, capture_output=True)
@@ -63,7 +63,7 @@ def clone_pinned(spec: dict) -> Path:
     return path
 
 def candidates(repo_dir: Path, fmt: str) -> list[Path]:
-    ext = {".tf"} if fmt == "Terraform" else {".yaml", ".yml", ".json"}
+    ext = {".tf"} if fmt == "Terraform" else {".yaml", ".yml"}
     out = []
     for p in repo_dir.rglob("*"):
         if not p.is_file() or p.suffix.lower() not in ext:
@@ -71,8 +71,12 @@ def candidates(repo_dir: Path, fmt: str) -> list[Path]:
         rel = p.relative_to(repo_dir)
         if set(rel.parts[:-1]) & SKIP_PARTS:
             continue
-        if fmt == "CloudFormation" and p.name.lower() == ".readthedocs.yaml":
-            continue
+        if fmt == "CloudFormation":
+            name = p.name.lower()
+            if name in {".readthedocs.yaml", "mkdocs.yml", "test.yaml", "test.yml"}:
+                continue
+            if name.startswith("test_") or name.endswith("_test.yaml") or name.endswith("_test.yml"):
+                continue
         if p.stat().st_size == 0:
             continue
         out.append(p)
