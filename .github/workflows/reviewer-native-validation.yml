@@ -71,15 +71,16 @@ jobs:
             echo "$target $status exit=$code"
             if [ "$code" -ne 0 ]; then failed=1; fi
           }
-          run_check TF001 /tmp/example-pragmatic-terraform/06 fmt 'tf001_fmt' terraform fmt -check -recursive
-          run_check TF001 /tmp/example-pragmatic-terraform/06 init 'tf001_init' terraform init -backend=false -input=false
-          run_check TF001 /tmp/example-pragmatic-terraform/06 validate 'tf001_validate' terraform validate -no-color
-          run_check TF003 /tmp/terragoat/terraform/aws fmt 'tf003_fmt' terraform fmt -check -recursive
-          run_check TF003 /tmp/terragoat/terraform/aws init 'tf003_init' terraform init -backend=false -input=false
-          run_check TF003 /tmp/terragoat/terraform/aws validate 'tf003_validate' terraform validate -no-color
+          run_check TF001 /tmp/example-pragmatic-terraform/06 'tf001_fmt' terraform fmt -check -recursive
+          run_check TF001 /tmp/example-pragmatic-terraform/06 'tf001_init' terraform init -backend=false -input=false
+          run_check TF001 /tmp/example-pragmatic-terraform/06 'tf001_validate' terraform validate -no-color
+          run_check TF003 /tmp/terragoat/terraform/aws 'tf003_fmt' terraform fmt -check -recursive
+          run_check TF003 /tmp/terragoat/terraform/aws 'tf003_init' terraform init -backend=false -input=false
+          run_check TF003 /tmp/terragoat/terraform/aws 'tf003_validate' terraform validate -no-color
           exit "$failed"
 
       - name: Run cfn-lint on actual CloudFormation candidate copies
+        if: always()
         shell: bash
         run: |
           set +e
