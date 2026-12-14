@@ -163,9 +163,9 @@ jobs:
             skip_final_snapshot     = true
           }
           EOF
-          terraform -chdir=/tmp/tf003-resource-scope init -backend=false -input=false > reviewer_validation/logs/tf003_resource_scope_init.log 2>&1
+          (cd /tmp/tf003-resource-scope && terraform init -backend=false -input=false) > reviewer_validation/logs/tf003_resource_scope_init.log 2>&1
           init_code=$?
-          terraform -chdir=/tmp/tf003-resource-scope validate -no-color > reviewer_validation/logs/tf003_resource_scope_validate.log 2>&1
+          (cd /tmp/tf003-resource-scope && terraform validate -no-color) > reviewer_validation/logs/tf003_resource_scope_validate.log 2>&1
           validate_code=$?
           VERSION="$(terraform version | head -n 1)"
           PROVIDER="$(grep -m1 'hashicorp/aws' /tmp/tf003-resource-scope/.terraform.lock.hcl 2>/dev/null || echo 'aws provider lockfile available in plugin cache')"
