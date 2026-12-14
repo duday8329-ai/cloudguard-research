@@ -1,4 +1,16 @@
-tool,target,command,status,version,exit_code,notes
-"Terraform","TF001 and TF003 full pinned repository roots","terraform fmt -check -recursive; terraform init -backend=false -input=false; terraform validate -no-color","SKIPPED_MISSING_TOOL_AND_ROOT","NOT_INSTALLED","","Terraform executable unavailable; complete project roots not cloned. No native result claimed."
-"cfn-lint","CFN001 and CFN002 repair candidates","cfn-lint <candidate>","SKIPPED_MISSING_TOOL","NOT_INSTALLED","","cfn-lint executable/module unavailable. No native result claimed."
-"AWS CloudFormation ValidateTemplate","CFN candidates (optional)","aws cloudformation validate-template --template-body file://<candidate> --region ap-south-1","SKIPPED_MISSING_TOOL","NOT_INSTALLED","","AWS CLI unavailable. No API call made."
+target,tool,version,command,status,exit_code,details
+TF001,Terraform,1.17.3,terraform fmt -check -recursive,PASS,0,Full pinned project root; repair candidate substituted
+TF001,Terraform,1.17.3,terraform init -backend=false -input=false,PASS,0,Full pinned project root; repair candidate substituted
+TF001,Terraform,1.17.3,terraform validate -no-color,PASS,0,Full pinned project root; repair candidate substituted
+TF003,Terraform,1.17.3,terraform fmt -check -recursive,FAIL,3,Pre-existing formatting differences across source files
+TF003,Terraform,1.17.3,terraform init -backend=false -input=false,FAIL,1,Pre-existing invalid quoted type constraints in consts.tf; unchanged baseline also fails
+TF003,Terraform,1.17.3,terraform validate -no-color,FAIL,1,Same pre-existing quoted type constraint errors
+TF003 baseline,Terraform,1.17.3,terraform init + validate,FAIL,1,Unmodified pinned source baseline fails on consts.tf quoted type constraints
+TF003,Terraform,0.12.31,terraform fmt -check -recursive,PASS,0,Legacy Terraform generation; project format check passed
+TF003,Terraform,0.12.31,terraform init -backend=false -input=false,PASS,0,Unpinned AWS provider resolved to v6.75.0
+TF003,Terraform 0.12.31 + AWS provider 6.75.0,0.12.31 / 6.75.0,terraform validate -no-color,FAIL,1,Provider schema rejects name and requires engine in existing resources
+TF003,Terraform 0.12.31 + AWS provider 2.70.4,0.12.31 / 2.70.4,terraform init -backend=false -input=false -upgrade,PASS,0,Legacy provider installed in isolated working copy
+TF003,Terraform 0.12.31 + AWS provider 2.70.4,0.12.31 / 2.70.4,terraform validate -no-color,FAIL,1,Provider schema rejects tags on aws_iam_instance_profile and allocated_storage on aws_rds_cluster in existing source resources
+CFN001,cfn-lint,1.63.0,cfn-lint --non-zero-exit-code error,PASS_WITH_WARNINGS,0,W3045 legacy AccessControl; W3005 redundant DependsOn; residual aws s3 cp --acl public-read means semantic repair incomplete
+CFN002,cfn-lint,1.63.0,cfn-lint --non-zero-exit-code error,PASS_WITH_WARNINGS,0,W1011 secret parameter should use dynamic reference
+CFN001/CFN002,AWS CloudFormation ValidateTemplate,NOT_RUN,not run,SKIPPED,,AWS CLI/API validation not executed
