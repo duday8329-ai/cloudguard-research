@@ -160,5 +160,15 @@ jobs:
             reviewer_validation/logs/
             reviewer_validation/logs_terraform_version.txt
             reviewer_validation/logs_cfn_lint_version.txt
+            reviewer_validation/pilot_sources/
+            reviewer_validation/pilot_source_manifest.sha256.csv
+            reviewer_validation/blind_packets/
+            reviewer_validation/dataset/
+            reviewer_validation/results/
+            reviewer_validation/repairs/candidates/
+            reviewer_validation/COMPLETION_STATUS.md
+            reviewer_validation/BLIND_REVIEW_INSTRUCTIONS.md
+            reviewer_validation/EXPANSION_PLAN.md
+            reviewer_validation/PILOT_CORPUS_README.md
           if-no-files-found: warn
           retention-days: 30
