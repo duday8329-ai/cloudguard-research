@@ -130,6 +130,49 @@ jobs:
           printf '"TF003_AWS_2_70","terraform init -backend=false -input=false -upgrade","%s","%s","%s","%s"\n' "$([ "$init_code" -eq 0 ] && echo PASS || echo FAIL)" "$init_code" "$VERSION (AWS provider ~>2.70.0)" "reviewer_validation/logs/tf003_init_aws_2_70.log" >> reviewer_validation/logs/terraform_results.csv
           printf '"TF003_AWS_2_70","terraform validate -no-color","%s","%s","%s","%s"\n' "$([ "$validate_code" -eq 0 ] && echo PASS || echo FAIL)" "$validate_code" "$VERSION (AWS provider ~>2.70.0)" "reviewer_validation/logs/tf003_validate_aws_2_70.log" >> reviewer_validation/logs/terraform_results.csv
 
+      - name: Validate TF003 repaired RDS resource in an isolated Terraform root
+        if: always()
+        uses: hashicorp/setup-terraform@v4.0.1
+        with:
+          terraform_version: 0.12.31
+          terraform_wrapper: false
+
+      - name: Run isolated RDS resource schema validation
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          mkdir -p /tmp/tf003-resource-scope reviewer_validation/logs
+          cat > /tmp/tf003-resource-scope/main.tf <<'EOF'
+          provider "aws" {
+            version = "= 2.70.4"
+            region  = "us-east-1"
+          }
+
+          resource "aws_db_instance" "candidate" {
+            name                   = "cloudguard-review-db"
+            identifier             = "cloudguard-review-db"
+            engine                 = "mysql"
+            engine_version         = "8.0"
+            instance_class          = "db.t3.micro"
+            allocated_storage       = "20"
+            username                = "review_user"
+            password                = "local-validation-only"
+            storage_encrypted       = true
+            publicly_accessible     = false
+            skip_final_snapshot     = true
+          }
+          EOF
+          terraform -chdir=/tmp/tf003-resource-scope init -backend=false -input=false > reviewer_validation/logs/tf003_resource_scope_init.log 2>&1
+          init_code=$?
+          terraform -chdir=/tmp/tf003-resource-scope validate -no-color > reviewer_validation/logs/tf003_resource_scope_validate.log 2>&1
+          validate_code=$?
+          VERSION="$(terraform version | head -n 1)"
+          PROVIDER="$(grep -m1 'hashicorp/aws' /tmp/tf003-resource-scope/.terraform.lock.hcl 2>/dev/null || echo 'aws provider lockfile available in plugin cache')"
+          printf '"TF003_RDS_RESOURCE_SCOPE","terraform init","%s","%s","%s","%s"\n' "$([ "$init_code" -eq 0 ] && echo PASS || echo FAIL)" "$init_code" "$VERSION / AWS provider 2.70.4" "reviewer_validation/logs/tf003_resource_scope_init.log" >> reviewer_validation/logs/terraform_results.csv
+          printf '"TF003_RDS_RESOURCE_SCOPE","terraform validate","%s","%s","%s","%s"\n' "$([ "$validate_code" -eq 0 ] && echo PASS || echo FAIL)" "$validate_code" "$VERSION / AWS provider 2.70.4" "reviewer_validation/logs/tf003_resource_scope_validate.log" >> reviewer_validation/logs/terraform_results.csv
+          test "$init_code" -eq 0 && test "$validate_code" -eq 0
+
       - name: Run cfn-lint on actual CloudFormation candidate copies
         if: always()
         shell: bash
