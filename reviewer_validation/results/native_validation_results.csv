@@ -1,0 +1,4 @@
+tool,target,command,status,version,exit_code,notes
+"Terraform","TF001 and TF003 full pinned repository roots","terraform fmt -check -recursive; terraform init -backend=false -input=false; terraform validate -no-color","SKIPPED_MISSING_TOOL_AND_ROOT","NOT_INSTALLED","","Terraform executable unavailable; complete project roots not cloned. No native result claimed."
+"cfn-lint","CFN001 and CFN002 repair candidates","cfn-lint <candidate>","SKIPPED_MISSING_TOOL","NOT_INSTALLED","","cfn-lint executable/module unavailable. No native result claimed."
+"AWS CloudFormation ValidateTemplate","CFN candidates (optional)","aws cloudformation validate-template --template-body file://<candidate> --region ap-south-1","SKIPPED_MISSING_TOOL","NOT_INSTALLED","","AWS CLI unavailable. No API call made."
