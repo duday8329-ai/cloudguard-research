@@ -1,0 +1,5 @@
+file_id,source_path,candidate_path,changes,native_validation,semantic_review,notes
+"TF001","06/3.tf","reviewer_validation/repairs/candidates/TF001_repaired_3.tf","acl public-read -> private","NOT_RUN","PENDING","Exact literal replacement only."
+"TF003","terraform/aws/db-app.tf","reviewer_validation/repairs/candidates/TF003_repaired_db-app.tf","publicly_accessible true -> false; storage_encrypted false -> true","NOT_RUN","PENDING","Requires full TerraGoat root for Terraform validation."
+"CFN001","pipeline.yml","reviewer_validation/repairs/candidates/CFN001_repaired_pipeline.yml","AccessControl PublicRead -> Private","NOT_RUN","BLOCKED_PENDING_REVIEW","Separate pipeline command still contains --acl public-read; this is not a complete fix."
+"CFN002","cfn/rds-sql.template","reviewer_validation/repairs/candidates/CFN002_repaired_rds-sql.template","PubliclyAccessible true -> false","NOT_RUN","PENDING","Exact literal replacement only."
