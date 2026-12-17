@@ -1,0 +1,141 @@
+
+Warning: Quoted type constraints are deprecated
+
+  on consts.tf line 29, in variable "ami":
+  29:   type    = "string"
+
+Terraform 0.11 and earlier required type constraints to be given in quotes,
+but that form is now deprecated and will be removed in a future version of
+Terraform. To silence this warning, remove the quotes around "string".
+
+(and 3 more similar warnings elsewhere)
+
+
+Warning: Quoted references are deprecated
+
+  on db-app.tf line 40, in resource "aws_db_instance" "default":
+  40:     ignore_changes = ["password"]
+
+In this context, references are expected literally rather than in quotes.
+Terraform 0.11 and earlier required quotes, but quoted references are now
+deprecated and will be removed in a future version of Terraform. Remove the
+quotes surrounding this reference to silence this warning.
+
+(and 2 more similar warnings elsewhere)
+
+
+Warning: Interpolation-only expressions are deprecated
+
+  on db-app.tf line 151, in resource "aws_security_group_rule" "egress":
+ 151:   security_group_id = "${aws_security_group.default.id}"
+
+Terraform 0.11 and earlier required all non-constant expressions to be
+provided via interpolation syntax, but this pattern is now deprecated. To
+silence this warning, remove the "${ sequence from the start and the }"
+sequence from the end of this expression, leaving just the inner expression.
+
+Template interpolation syntax is still used to construct strings from
+expressions when the template includes multiple interpolation sequences or a
+mixture of literal strings and interpolations. This deprecation applies only
+to templates that consist entirely of a single interpolation sequence.
+
+(and 14 more similar warnings elsewhere)
+
+
+Warning: Deprecated Resource
+
+  on s3.tf line 23, in resource "aws_s3_bucket_object" "data_object":
+  23: resource "aws_s3_bucket_object" "data_object" {
+
+use the aws_s3_object resource instead
+
+
+Warning: Argument is deprecated
+
+  on s3.tf line 25, in resource "aws_s3_bucket_object" "data_object":
+  25:   key    = "customer-master.xlsx"
+
+key is deprecated. Use the aws_s3_object resource instead.
+
+(and 7 more similar warnings elsewhere)
+
+
+Error: Unsupported argument
+
+  on db-app.tf line 3, in resource "aws_db_instance" "default":
+   3:   name                   = var.dbname
+
+An argument named "name" is not expected here.
+
+
+Error: Missing required argument
+
+  on rds.tf line 1, in resource "aws_rds_cluster" "app1-rds-cluster":
+   1: resource "aws_rds_cluster" "app1-rds-cluster" {
+
+The argument "engine" is required, but no definition was found.
+
+
+Error: Missing required argument
+
+  on rds.tf line 17, in resource "aws_rds_cluster" "app2-rds-cluster":
+  17: resource "aws_rds_cluster" "app2-rds-cluster" {
+
+The argument "engine" is required, but no definition was found.
+
+
+Error: Missing required argument
+
+  on rds.tf line 33, in resource "aws_rds_cluster" "app3-rds-cluster":
+  33: resource "aws_rds_cluster" "app3-rds-cluster" {
+
+The argument "engine" is required, but no definition was found.
+
+
+Error: Missing required argument
+
+  on rds.tf line 49, in resource "aws_rds_cluster" "app4-rds-cluster":
+  49: resource "aws_rds_cluster" "app4-rds-cluster" {
+
+The argument "engine" is required, but no definition was found.
+
+
+Error: Missing required argument
+
+  on rds.tf line 65, in resource "aws_rds_cluster" "app5-rds-cluster":
+  65: resource "aws_rds_cluster" "app5-rds-cluster" {
+
+The argument "engine" is required, but no definition was found.
+
+
+Error: Missing required argument
+
+  on rds.tf line 81, in resource "aws_rds_cluster" "app6-rds-cluster":
+  81: resource "aws_rds_cluster" "app6-rds-cluster" {
+
+The argument "engine" is required, but no definition was found.
+
+
+Error: Missing required argument
+
+  on rds.tf line 97, in resource "aws_rds_cluster" "app7-rds-cluster":
+  97: resource "aws_rds_cluster" "app7-rds-cluster" {
+
+The argument "engine" is required, but no definition was found.
+
+
+Error: Missing required argument
+
+  on rds.tf line 113, in resource "aws_rds_cluster" "app8-rds-cluster":
+ 113: resource "aws_rds_cluster" "app8-rds-cluster" {
+
+The argument "engine" is required, but no definition was found.
+
+
+Error: Missing required argument
+
+  on rds.tf line 130, in resource "aws_rds_cluster" "app9-rds-cluster":
+ 130: resource "aws_rds_cluster" "app9-rds-cluster" {
+
+The argument "engine" is required, but no definition was found.
+

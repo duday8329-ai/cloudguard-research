@@ -1,0 +1,14 @@
+CloudGuard Application Scanner Execution Log
+Timestamp UTC      : 2026-12-17T20:18:42.727511+00:00
+Engine Version     : 2.2.0
+Git Commit         : N/A (packaged release archive; no .git directory present)
+Scan Command       : python run_cloudguard_expanded.py
+Scanner Entrypoint : backend/app/scanner/engine.py::scan_configuration
+engine.py SHA-256  : e7dda6998e9df8ab2ddf3da2c69833dcc418b0eda84c01a766e264356507a9b8
+rules.py SHA-256   : 8bbb4c754e58cefb3c1dbb2d9f44e6ffbb50a13df1c1f54d40e5e6cadcbcab65
+Files Scanned      : 200 (100 Terraform + 100 CloudFormation)
+Prediction Rows    : 1000
+Outcome Counts     : {'NO_FINDING': 937, 'FINDING': 53, 'REVIEW': 10}
+Scan Errors        : 0
+Output CSV         : cloudguard_actual_predictions.csv
+Output CSV SHA-256 : 6e14275e1551ab5338086a54288133dbe1e4a0af55bf44e320eca470e5c57ad0

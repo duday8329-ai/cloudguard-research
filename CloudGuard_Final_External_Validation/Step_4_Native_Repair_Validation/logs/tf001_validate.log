@@ -1,0 +1,13 @@
+
+Warning: Argument is deprecated
+
+  with aws_s3_bucket.private,
+  on 1.tf line 1, in resource "aws_s3_bucket" "private":
+   1: resource "aws_s3_bucket" "private" {
+
+versioning is deprecated. Use the aws_s3_bucket_versioning resource instead.
+
+(and 4 more similar warnings elsewhere)
+Success! The configuration is valid, but there were some validation warnings
+as shown above.
+

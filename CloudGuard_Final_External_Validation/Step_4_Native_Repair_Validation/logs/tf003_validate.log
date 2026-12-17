@@ -1,0 +1,48 @@
+
+Warning: Quoted references are deprecated
+
+  on db-app.tf line 40, in resource "aws_db_instance" "default":
+  40:     ignore_changes = ["password"]
+
+In this context, references are expected literally rather than in quotes.
+Terraform 0.11 and earlier required quotes, but quoted references are now
+deprecated and will be removed in a future version of Terraform. Remove the
+quotes surrounding this reference to silence this warning.
+
+(and 2 more similar warnings elsewhere)
+
+Error: Invalid quoted type constraints
+
+  on consts.tf line 29, in variable "ami":
+  29:   type    = "string"
+
+Terraform 0.11 and earlier required type constraints to be given in quotes,
+but that form is now deprecated and will be removed in a future version of
+Terraform. Remove the quotes around "string".
+
+Error: Invalid quoted type constraints
+
+  on consts.tf line 34, in variable "dbname":
+  34:   type        = "string"
+
+Terraform 0.11 and earlier required type constraints to be given in quotes,
+but that form is now deprecated and will be removed in a future version of
+Terraform. Remove the quotes around "string".
+
+Error: Invalid quoted type constraints
+
+  on consts.tf line 40, in variable "password":
+  40:   type        = "string"
+
+Terraform 0.11 and earlier required type constraints to be given in quotes,
+but that form is now deprecated and will be removed in a future version of
+Terraform. Remove the quotes around "string".
+
+Error: Invalid quoted type constraints
+
+  on consts.tf line 46, in variable "neptune-dbname":
+  46:   type        = "string"
+
+Terraform 0.11 and earlier required type constraints to be given in quotes,
+but that form is now deprecated and will be removed in a future version of
+Terraform. Remove the quotes around "string".

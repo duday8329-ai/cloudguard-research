@@ -1,0 +1,21 @@
+{
+  "status": "CALCULATED",
+  "unit": "file_id,policy_sid",
+  "total_file_policy_pairs": 1000,
+  "included_binary_pairs": 134,
+  "observed_agreement": 0.9626865671641791,
+  "expected_agreement": 0.5,
+  "cohens_kappa": 0.9253731343283582,
+  "counts": {
+    "both_binary": 134,
+    "agree": 129,
+    "disagree": 5,
+    "excluded_nonbinary": 866,
+    "reviewer1_binary_reviewer2_nonbinary": 39,
+    "reviewer2_binary_reviewer1_nonbinary": 31,
+    "both_nonbinary": 796
+  },
+  "reviewer1_file": "reviewer_validation\\expanded_corpus\\blind_packets\\reviewer_1_labels.csv",
+  "reviewer2_file": "reviewer_validation\\expanded_corpus\\blind_packets\\reviewer_2_labels.csv",
+  "note": "Kappa is computed before adjudication and only where both independent original labels are binary 0/1. U, NA and blank are excluded and counted separately."
+}

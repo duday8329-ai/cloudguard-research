@@ -1,0 +1,123 @@
+
+Warning: Quoted type constraints are deprecated
+
+  on consts.tf line 29, in variable "ami":
+  29:   type    = "string"
+
+Terraform 0.11 and earlier required type constraints to be given in quotes,
+but that form is now deprecated and will be removed in a future version of
+Terraform. To silence this warning, remove the quotes around "string".
+
+(and 3 more similar warnings elsewhere)
+
+
+Warning: Quoted references are deprecated
+
+  on db-app.tf line 40, in resource "aws_db_instance" "default":
+  40:     ignore_changes = ["password"]
+
+In this context, references are expected literally rather than in quotes.
+Terraform 0.11 and earlier required quotes, but quoted references are now
+deprecated and will be removed in a future version of Terraform. Remove the
+quotes surrounding this reference to silence this warning.
+
+(and 2 more similar warnings elsewhere)
+
+
+Warning: Interpolation-only expressions are deprecated
+
+  on db-app.tf line 151, in resource "aws_security_group_rule" "egress":
+ 151:   security_group_id = "${aws_security_group.default.id}"
+
+Terraform 0.11 and earlier required all non-constant expressions to be
+provided via interpolation syntax, but this pattern is now deprecated. To
+silence this warning, remove the "${ sequence from the start and the }"
+sequence from the end of this expression, leaving just the inner expression.
+
+Template interpolation syntax is still used to construct strings from
+expressions when the template includes multiple interpolation sequences or a
+mixture of literal strings and interpolations. This deprecation applies only
+to templates that consist entirely of a single interpolation sequence.
+
+(and 14 more similar warnings elsewhere)
+
+
+Error: Unsupported argument
+
+  on db-app.tf line 159, in resource "aws_iam_instance_profile" "ec2profile":
+ 159:   tags = {
+
+An argument named "tags" is not expected here.
+
+
+Error: Unsupported argument
+
+  on rds.tf line 3, in resource "aws_rds_cluster" "app1-rds-cluster":
+   3:   allocated_storage       = 10
+
+An argument named "allocated_storage" is not expected here.
+
+
+Error: Unsupported argument
+
+  on rds.tf line 19, in resource "aws_rds_cluster" "app2-rds-cluster":
+  19:   allocated_storage       = 10
+
+An argument named "allocated_storage" is not expected here.
+
+
+Error: Unsupported argument
+
+  on rds.tf line 35, in resource "aws_rds_cluster" "app3-rds-cluster":
+  35:   allocated_storage       = 10
+
+An argument named "allocated_storage" is not expected here.
+
+
+Error: Unsupported argument
+
+  on rds.tf line 51, in resource "aws_rds_cluster" "app4-rds-cluster":
+  51:   allocated_storage       = 10
+
+An argument named "allocated_storage" is not expected here.
+
+
+Error: Unsupported argument
+
+  on rds.tf line 67, in resource "aws_rds_cluster" "app5-rds-cluster":
+  67:   allocated_storage       = 10
+
+An argument named "allocated_storage" is not expected here.
+
+
+Error: Unsupported argument
+
+  on rds.tf line 83, in resource "aws_rds_cluster" "app6-rds-cluster":
+  83:   allocated_storage       = 10
+
+An argument named "allocated_storage" is not expected here.
+
+
+Error: Unsupported argument
+
+  on rds.tf line 99, in resource "aws_rds_cluster" "app7-rds-cluster":
+  99:   allocated_storage       = 10
+
+An argument named "allocated_storage" is not expected here.
+
+
+Error: Unsupported argument
+
+  on rds.tf line 115, in resource "aws_rds_cluster" "app8-rds-cluster":
+ 115:   allocated_storage       = 10
+
+An argument named "allocated_storage" is not expected here.
+
+
+Error: Unsupported argument
+
+  on rds.tf line 132, in resource "aws_rds_cluster" "app9-rds-cluster":
+ 132:   allocated_storage       = 10
+
+An argument named "allocated_storage" is not expected here.
+
