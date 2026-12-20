@@ -75,7 +75,7 @@ Tirupati, Andhra Pradesh, India\\
 \maketitle
 
 \begin{abstract}
-Infrastructure as Code (IaC) makes cloud setups repeatable, and that same repeatability lets a single unsafe setting spread across environments before review. We present CloudGuard, a local pre-deployment analyzer for Terraform and AWS CloudFormation that checks five AWS security conditions without sending files or credentials to an AWS account. Each finding records a stable policy identifier (SID), source line evidence, severity, a heuristic score deduction, short remediation advice, and a local ALLOW/BLOCK verdict. To separate implementation checks from external accuracy, we evaluate CloudGuard on two distinct datasets. First, a 50-manifest synthetic benchmark (70 labeled instances) serves as a self-consistency check, yielding 30 true positives, 40 true negatives, and a median batch scan time of 180.761~ms. Second, an external corpus of 200 pinned public configurations (100 Terraform and 100 CloudFormation files across eight repositories, yielding 1,000 file-policy pairs) was blind-labeled by two reviewers (89.10\% exact agreement; four-category $\kappa=0.6983$; binary-only $\kappa=0.9254$ on 134 pairs), with all 109 disagreements resolved by a third reviewer into 69 violations, 66 safe cases, 49 unresolved cases (\texttt{U}), and 816 non-applicable cases (\texttt{NA}). Running the patched CloudGuard engine (v2.2.0) across all 200 files produced zero parse errors and three explicit outcomes: 53 \texttt{FINDING}, 10 \texttt{REVIEW}, and 937 \texttt{NO\_FINDING}. On the 135 binary-labeled pairs, CloudGuard achieves 100.00\% precision, 76.81\% recall, 86.89\% F1, and 88.15\% accuracy; excluding the 9 \texttt{REVIEW} cases (93.33\% decision coverage) raises selective recall to 85.48\% and selective F1 to 92.17\%, compared against 86.36\% precision and 67.26\% F1 for the legacy five-predicate baseline. Finally, targeted repair candidates pass \texttt{cfn-lint}~1.63.0 (\texttt{CFN001}, \texttt{CFN002}), full-root \texttt{terraform validate} on v1.17.3 (\texttt{TF001}), and isolated RDS resource validation on v0.12.31 (\texttt{TF003}), while the full legacy \texttt{TF003} root still fails due to unrelated pre-existing errors.
+Infrastructure as Code (IaC) makes cloud setups repeatable, and that same repeatability lets a single unsafe setting spread across environments before review. We present CloudGuard, a local pre-deployment analyzer for Terraform and AWS CloudFormation that checks five AWS security conditions without sending files or credentials to an AWS account. Each finding records a stable policy identifier (SID), source line evidence, severity, a heuristic score deduction, short remediation advice, and a local ALLOW/BLOCK verdict. To separate implementation checks from external accuracy, we evaluate CloudGuard on two distinct datasets. First, a 50-manifest synthetic benchmark (70 labeled instances) serves as a self-consistency check, yielding 30 true positives, 40 true negatives, and a median batch scan time of 180.761~ms. Second, an external corpus of 200 pinned public configurations (100 Terraform and 100 CloudFormation files across eight repositories, yielding 1,000 file-policy pairs) was blind-labeled by two reviewers (89.10\% exact agreement; four-category $\kappa=0.6983$; binary-only $\kappa=0.9254$ on 134 pairs), with all 109 disagreements resolved by a third reviewer into 69 violations, 66 safe cases, 49 unresolved cases (\texttt{U}), and 816 non-applicable cases (\texttt{NA}). Running the patched CloudGuard engine (v2.2.0) across all 200 files produced zero parse errors and three explicit outcomes: 53 \texttt{FINDING}, 10 \texttt{REVIEW}, and 937 \texttt{NO\_FINDING}. Under two distinct evaluation protocols, CloudGuard achieves 100.00\% precision, 76.81\% recall, 86.89\% F1, and 88.15\% accuracy on the 135 binary-labeled pairs (100.00\% decision coverage); excluding the 9 \texttt{REVIEW} outcomes (126 pairs, 93.33\% decision coverage) raises selective recall to 85.48\%, F1 to 92.17\%, and accuracy to 92.86\%, compared against 86.36\% precision and 67.26\% F1 for the legacy five-predicate baseline. Finally, targeted repair candidates pass \texttt{cfn-lint}~1.63.0 (\texttt{CFN001}, \texttt{CFN002}), full-root \texttt{terraform validate} on v1.17.3 (\texttt{TF001}), and isolated RDS resource validation on v0.12.31 (\texttt{TF003}), while the full legacy \texttt{TF003} root still fails due to unrelated pre-existing errors.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -83,16 +83,22 @@ Infrastructure as Code, Cloud Security, Policy Violation Detection, Explainable 
 \end{IEEEkeywords}
 
 \section{Introduction}
-Most cloud setups now live in configuration files that teams copy from one project or stage to the next. A single careless line—such as a security group open to the internet or an unencrypted database—can therefore travel through several environments before anyone inspects it. Open-source scanners already check for such slips, yet each tool names and reports findings in its own format, making it hard to trace one issue across tools or compare them fairly.
+Cloud teams now keep network rules, storage buckets, databases, and IAM permissions inside versioned configuration files rather than clicking through a web console. Because those files are copied from staging to production or shared as starter templates, a single unsafe setting—an open security-group CIDR, a wildcard IAM action, or an unencrypted database—can spread across multiple accounts before anyone inspects it. Static IaC scanners catch many of these slips locally, yet their outputs remain difficult to compare or audit across tools because each scanner uses its own rule taxonomy and handles missing or parameterized attributes differently.
 
-\textbf{Gap.} Checkov labels findings with \texttt{CKV} identifiers, KICS with query UUIDs, and Trivy with \texttt{AVD-AWS} identifiers~\cite{checkov,kics,trivy}. Fair cross-tool comparison depends on explicit semantic mappings, and a missing rule must never be counted as a safe pass~\cite{rahman2019sins,verdet2023exploring}. Moreover, evaluating a rule engine solely on synthetic manifests written by the same team establishes only internal consistency, not external accuracy on real repositories.
+\textbf{Problem and Motivation.} Checkov reports findings under \texttt{CKV} identifiers, KICS under query UUIDs, and Trivy under \texttt{AVD-AWS} identifiers~\cite{checkov,kics,trivy}. When two scanners disagree on the same template, engineers must check whether the tools implement different rule semantics, resolve template intrinsics differently, or silently skip an unresolved parameter~\cite{rahman2019sins,verdet2023exploring}. A subtle failure mode occurs when a scanner treats an unresolved Terraform variable or CloudFormation \texttt{!Ref} parameter as safe simply because no literal violation string appears in the file. In practice, an unresolved input means the template cannot be declared safe from static text alone and should be flagged for human inspection rather than passed silently. In addition, testing a rule engine only on synthetic manifests authored alongside the rules checks internal wiring, not real-world behavior on external repositories.
 
-\textbf{Approach.} CloudGuard checks Terraform and CloudFormation files locally against five AWS security policies. Each match receives a stable security identifier (SID), the source lines that triggered it, and a transparent score deduction. Crucially, when an input variable, parameter, or external module hides the runtime value, CloudGuard emits an explicit \texttt{REVIEW} outcome rather than guessing that the configuration is safe. We pair this analyzer with (1) a 200-file externally sourced, SHA-256-pinned evaluation corpus annotated by two blind reviewers and a third adjudicator, (2) a three-outcome evaluation (\texttt{FINDING}, \texttt{NO\_FINDING}, \texttt{REVIEW}) separating binary and selective coverage metrics, and (3) native validation of targeted repair candidates using \texttt{terraform} and \texttt{cfn-lint}. CloudGuard remains a research prototype and does not replace full graph-based scanners or live change-set review.
+\textbf{Contributions.} We present CloudGuard, a local pre-deployment analyzer for Terraform and AWS CloudFormation, together with an independently labeled external evaluation and native repair checks. Our contributions are fourfold:
+\begin{enumerate}
+\item \textbf{Three-Outcome Local Analysis:} CloudGuard checks five high-impact AWS policies offline and emits \texttt{FINDING}, \texttt{REVIEW}, or \texttt{NO\_FINDING} per policy-file pair, pairing each finding with a stable SID, line evidence, a heuristic deduction, and a local \texttt{ALLOW}/\texttt{BLOCK} gate.
+\item \textbf{Engine Fixes on Real Templates:} Testing against 200 public IaC files uncovered and resolved four concrete defects in \texttt{app.scanner.engine} (v2.2.0): multi-document YAML loading, intrinsic CloudFormation port handling, standalone S3 Block Public Access false positives, and RDS cluster vs.\ instance scoping.
+\item \textbf{Adjudicated 200-File External Benchmark:} We construct a SHA-256-pinned corpus of 100 Terraform and 100 CloudFormation files (1,000 file-policy pairs) from eight public repositories, blind-labeled by two reviewers and adjudicated by a third reviewer, strictly separated from our 50-manifest synthetic check.
+\item \textbf{Native Repair Validation:} We verify targeted repair candidates with \texttt{cfn-lint}~1.63.0 and \texttt{terraform} CLI (\texttt{fmt}/\texttt{init}/\texttt{validate}), documenting exact scope boundaries including isolated vs.\ full-root validation on legacy projects.
+\end{enumerate}
 
 \section{Objectives and Related Work}
-\textbf{Objectives.} Four goals guided this work: (1) flagging five high-impact AWS configuration risks before review, (2) attaching a stable SID, line evidence, and heuristic deduction to every finding, (3) evaluating the analyzer against an independently labeled external corpus with explicit unresolved handling, and (4) validating targeted repairs with native IaC linters and schema checks.
+\textbf{Design Objectives.} Four practical goals shaped CloudGuard: (1) detecting five high-impact AWS misconfigurations locally without AWS credentials or network calls, (2) attaching a stable policy identifier, exact line evidence, and an interpretable point deduction to every finding, (3) separating unresolved inputs (\texttt{REVIEW}) from safe configurations (\texttt{NO\_FINDING}) on an independently labeled external corpus, and (4) checking repair candidates with native IaC linters and schema validators rather than relying on regex checks alone.
 
-\textbf{Scanners.} Three open-source tools serve as reference points: Checkov, KICS, and Trivy~\cite{checkov,kics,trivy}. Their documentation describes rule identifiers, file and line locations, machine-readable outputs, and custom rules; Checkov further resolves CloudFormation intrinsics (\texttt{!Ref}, \texttt{!GetAtt}) through a resource graph, KICS offers a remediation command, and Trivy supports severity-filtered exit codes~\cite{checkov,kics,trivy}. Table~\ref{tab:scanners} records verified capabilities (\texttt{N/V} denotes features not verified in our runs).
+\textbf{Reference Scanners.} Three widely used open-source IaC scanners—Checkov, KICS, and Trivy—provide context for CloudGuard's output design~\cite{checkov,kics,trivy}. All three emit rule identifiers, file and line locations, and machine-readable JSON/SARIF reports, and all three support custom policies~\cite{checkov,kics,trivy,trivycustom}. Checkov builds a resource graph capable of resolving selected CloudFormation intrinsics (\texttt{!Ref}, \texttt{!GetAtt}); KICS provides a remediation subcommand; and Trivy exposes severity-filtered exit codes for CI pipelines. Table~\ref{tab:scanners} summarizes the documented identifiers and review controls verified during our study (\texttt{N/V} denotes controls not verified in our test runs).
 
 \begin{table}[t]
 \centering
@@ -110,10 +116,40 @@ Trivy & \texttt{AVD} ID; file/line & Severity-filtered exit code \\
 \end{tabularx}
 \end{table}
 
-\textbf{Empirical IaC Security.} Rahman et al.~\cite{rahman2019sins} inspected 1,726 IaC scripts and built SLIC to detect seven security smells. Verdet et al.~\cite{verdet2023exploring} ran Checkov across 812 open-source Terraform projects and observed uneven adoption of access controls and encryption at rest. Minna et al.~\cite{minna2026automated} showed that security scanners for Kubernetes Helm charts disagree on violations and mitigations, motivating our explicit mapping and blind multi-reviewer protocol for AWS Terraform and CloudFormation~\cite{tfdocs,cfndocs}. Neighboring studies address IoT DDoS detection, healthcare blockchains, cloud forensics, cloud--fog authentication, medical-image sharing, CAN intrusion detection, pentesting sandboxes, and mobile security~\cite{ref15,ref16,ref17,ref18,ref19,ref20,ref21,ref22}; none evaluates three-outcome pre-deployment policy mapping on AWS IaC.
+\textbf{Empirical IaC Security.} Prior empirical work shows both the prevalence of IaC misconfigurations and the difficulty of comparing tools. Rahman et al.~\cite{rahman2019sins} analyzed 1,726 IaC scripts and built SLIC around seven recurring security smells, including hard-coded secrets and unrestricted IP bindings. Verdet et al.~\cite{verdet2023exploring} ran Checkov across 812 open-source Terraform repositories and found wide variation in access-control and encryption adoption across modules. Minna et al.~\cite{minna2026automated} evaluated security scanners for Kubernetes Helm charts and showed that tools frequently disagree on both violations and suggested fixes, motivating our explicit policy mapping and blind multi-reviewer adjudication for AWS Terraform and CloudFormation~\cite{tfdocs,cfndocs}. Related studies in adjacent domains address IoT DDoS detection, healthcare blockchains, cloud forensics, cloud--fog authentication, medical-image sharing, CAN intrusion detection, pentesting sandboxes, and mobile security~\cite{ref15,ref16,ref17,ref18,ref19,ref20,ref21,ref22}; none evaluates three-outcome pre-deployment policy mapping on AWS IaC.
 
 \section{System Design and Policy Semantics}
-CloudGuard analyzes \texttt{.tf}, \texttt{.yaml}, \texttt{.yml}, and \texttt{.json} inputs locally without AWS credentials or deployment. Table~\ref{tab:policies} lists the five frozen policy conditions, severities, and configured deductions, following AWS Well-Architected Security Pillar guidance~\cite{awswa}.
+CloudGuard runs locally as a Python module (\texttt{app.scanner.engine}, v2.2.0) and inspects \texttt{.tf}, \texttt{.yaml}, \texttt{.yml}, and \texttt{.json} files without touching live AWS APIs.
+
+\subsection{Local Analysis Pipeline}
+Algorithm~\ref{alg:scan} outlines how CloudGuard processes each input file. After detecting the IaC format from the file extension and content, the parser extracts resource blocks together with their 1-based source line spans. Each of the five rules inspects only its matching AWS resource types. Rather than forcing a binary choice when a property is parameterized, the evaluator tracks whether an attribute is omitted or depends on an unresolved variable, module input, or CloudFormation intrinsic, emitting \texttt{REVIEW} in those cases.
+
+\begin{algorithm}[t]
+\caption{Three-Outcome Local Scan (\texttt{scan\_configuration})}
+\label{alg:scan}
+\begin{algorithmic}[1]
+\REQUIRE IaC file $F$ (\texttt{.tf}, \texttt{.yaml}, \texttt{.yml}, \texttt{.json}), severity threshold $\tau$
+\ENSURE Outcomes $O(F, p) \in \{\texttt{FINDING}, \texttt{REVIEW}, \texttt{NO\_FINDING}\}$, score $S$, verdict
+\STATE Parse $F$ into typed resources $R$ with source line numbers
+\FOR{each policy $p \in \mathcal{P}_5$}
+  \STATE $R_p \leftarrow \{r \in R \mid r.\text{type applies to } p\}$
+  \IF{$R_p = \emptyset$}
+    \STATE $O(F, p) \leftarrow \texttt{NO\_FINDING}$
+  \ELSIF{any $r \in R_p$ satisfies violation predicate of $p$}
+    \STATE $O(F, p) \leftarrow \texttt{FINDING}$; record SID, line, and deduction $w(p)$
+  \ELSIF{any $r \in R_p$ omits required attr.\ or uses unresolved ref}
+    \STATE $O(F, p) \leftarrow \texttt{REVIEW}$
+  \ELSE
+    \STATE $O(F, p) \leftarrow \texttt{NO\_FINDING}$
+  \ENDIF
+\ENDFOR
+\STATE $S \leftarrow \max(0, 100 - \sum_{p:\,O(F,p)=\texttt{FINDING}} w(p))$
+\STATE $\text{verdict} \leftarrow \texttt{BLOCK}$ if any finding has severity $\ge \tau$, else \texttt{ALLOW}
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Policy Rules and Engine Fixes (v2.2.0)}
+Table~\ref{tab:policies} lists the five frozen policy families, their severities, and their point deductions, aligned with AWS Well-Architected Security Pillar guidance~\cite{awswa} and AWS service documentation~\cite{aws_s3,aws_rds,aws_sg,aws_iam}.
 
 \begin{table}[t]
 \centering
@@ -132,32 +168,78 @@ CloudGuard analyzes \texttt{.tf}, \texttt{.yaml}, \texttt{.yml}, and \texttt{.js
 \end{tabularx}
 \end{table}
 
-\textbf{Policy Definitions and Engine Fixes.} Each rule inspects resource-scoped properties~\cite{aws_s3,aws_rds,aws_sg,aws_iam}. During external testing on 200 public templates, we identified and fixed four defects in \texttt{backend/app/scanner/engine.py} (v2.2.0): (1) added a \texttt{yaml.load\_all} fallback for multi-document YAML files such as Kubernetes manifests (\texttt{CFX046}); (2) safely resolved intrinsic \texttt{FromPort}/\texttt{ToPort} dictionaries in CloudFormation security groups before set construction, eliminating \texttt{TypeError} failures on \texttt{CFX081} and \texttt{CFX082}; (3) removed disabled \texttt{PublicAccessBlockConfiguration} flags as standalone S3 public-grant findings, because blocking public access controls alone does not establish a public ACL or policy grant; and (4) restricted CloudFormation RDS checks to \texttt{AWS::RDS::DBInstance} rather than \texttt{AWS::RDS::DBCluster}.
+Running the initial scanner on 200 public templates revealed four implementation bugs that we fixed in \texttt{backend/app/scanner/engine.py} (v2.2.0), verified by 26 passing unit tests:
+\begin{itemize}
+\item \textbf{Multi-Document YAML Parsing (\texttt{CFX046}):} Standard \texttt{yaml.safe\_load} raised a composer error on templates containing \texttt{---}-separated documents (such as embedded Kubernetes manifests). Adding a \texttt{yaml.load\_all} fallback eliminated template parse failures.
+\item \textbf{Intrinsic Security-Group Ports (\texttt{CFX081}, \texttt{CFX082}):} CloudFormation security-group rules can pass \texttt{!Ref} or \texttt{!FindInMap} dictionaries to \texttt{FromPort} and \texttt{ToPort}. The earlier engine placed raw port values into a Python \texttt{set}, raising an unhashable-\texttt{dict} \texttt{TypeError}. Normalizing scalar vs.\ intrinsic port values before set construction resolved both crashes.
+\item \textbf{S3 Block Public Access Scope:} The legacy rule flagged disabled \texttt{PublicAccessBlockConfiguration} flags as standalone public-access findings. Under our frozen policy definition, disabling a guard setting alone does not create a public ACL or bucket policy grant, so standalone BPA findings were removed.
+\item \textbf{CloudFormation RDS Resource Scope:} The study policy targets \texttt{AWS::RDS::DBInstance} resources. Restricting the CloudFormation rule from \texttt{AWS::RDS::DBCluster} to \texttt{DBInstance} aligned scanner behavior with the annotation protocol.
+\end{itemize}
 
-\textbf{Three-Outcome Reporting and Risk Score.} For each \texttt{(file\_id, policy\_sid)} pair, the scanner emits \texttt{FINDING} when a violation is established, \texttt{REVIEW} when an applicable property is omitted or relies on an unresolved variable, module input, or intrinsic, and \texttt{NO\_FINDING} otherwise. The heuristic file score is
+\subsection{Explainable Risk Score, Gate, and Repair Previews}
+Each file starts at 100 points and subtracts the deduction $w(v_i)$ from Table~\ref{tab:policies} at most once per triggered policy SID:
 \begin{equation}
 S = \max\!\left(0,\; 100 - \sum_{i=1}^{n} w(v_i)\right)
 \end{equation}
-where $w(v_i)$ is the deduction in Table~\ref{tab:policies} (capped at one deduction per SID per file). This score is a transparent review aid, not a probability of compromise. A local gate outputs \texttt{BLOCK} if any finding meets or exceeds the configured severity threshold, and deterministic repair previews are offered for public S3 ACLs, public RDS flags, and disabled RDS encryption.
+For example, a template with both a public S3 bucket (\texttt{28} points, \texttt{Critical}) and an unrestricted security group (\texttt{18} points, \texttt{High}) receives a score of $100 - 46 = 54$ and a \texttt{BLOCK} verdict under the default \texttt{High} gate. We treat $S$ strictly as a deterministic triage aid, not a statistical probability of breach. For three single-attribute rules—public S3 ACLs, public RDS accessibility, and disabled RDS storage encryption—CloudGuard generates targeted repair previews showing the exact property change (\texttt{acl = "private"}, \texttt{publicly\_accessible = false}, \texttt{storage\_encrypted = true}), while leaving multi-statement IAM wildcard policies to manual review. Listing~\ref{lst:repair} illustrates a deterministic repair preview for an S3 bucket and an RDS instance before native validation.
+
+\begin{lstlisting}[caption={Targeted Repair Preview Example (Terraform)},label={lst:repair}]
+# Before: POL_AWS_S3_PUBLIC (-28), POL_AWS_RDS_ENCRYPTION (-14)
+resource "aws_s3_bucket" "data" { bucket = "logs"; acl = "public-read" }
+resource "aws_db_instance" "db" { storage_encrypted = false }
+
+# After targeted repair preview (score 58 -> 100, ALLOW):
+resource "aws_s3_bucket" "data" { bucket = "logs"; acl = "private" }
+resource "aws_db_instance" "db" { storage_encrypted = true }
+\end{lstlisting}
 
 \section{Evaluation Methodology}
-We keep internal and external evaluations strictly separate:
+To avoid circular validation, we keep internal implementation checks and external accuracy evaluation completely separate.
 
-\textbf{1) Internal Synthetic Benchmark (50 Manifests).} Built by the project team (25 Terraform, 25 CloudFormation; 70 policy instances: 30 violations, 40 safe), this set verifies rule-script alignment and measures local process latency over ten Windows~11 / Python~3.13 runs.
+\subsection{Internal Synthetic Benchmark (50 Manifests)}
+The project team authored 50 small manifests (25 Terraform, 25 CloudFormation) containing 70 labeled policy instances (30 violations, 40 safe). This benchmark verifies that the Python scanner and browser rules agree on canonical cases and measures local batch latency across ten runs on Windows~11 with Python~3.13. Because the authors wrote both the rules and these manifests, this set measures internal consistency only.
 
-\textbf{2) External Public Corpus (200 Files, 1,000 Pairs).} We collected 100 Terraform files from five \texttt{terraform-aws-modules} repositories (\texttt{vpc}, \texttt{s3-bucket}, \texttt{rds}, \texttt{security-group}, \texttt{iam}) and 100 CloudFormation templates from three repositories (\texttt{aws-cloudformation-templates}, \texttt{widdix/aws-cf-templates}, \texttt{stelligent/cloudformation\_templates}). Every file is pinned by repository URL, commit SHA, source path, and SHA-256 hash (0/200 mismatches). Because the corpus is purposive and repository-stratified, it supports reproducible external testing rather than production prevalence estimates.
+\subsection{External Public Corpus (200 Files, 1,000 Pairs)}
+We built an external corpus of 200 IaC files from eight public repositories: 100 Terraform files drawn from five \texttt{terraform-aws-modules} repositories and 100 CloudFormation templates drawn from three public template collections (Table~\ref{tab:corpus}). Every file is pinned by repository URL, commit SHA, relative source path, and SHA-256 digest (\texttt{0/200} hash mismatches). Across five policies per file, the corpus defines 1,000 \texttt{(file\_id, policy\_sid)} evaluation pairs. Because the corpus is purposive and repository-stratified across eight repositories rather than randomly sampled from private accounts, it supports reproducible tool benchmarking rather than industry prevalence claims.
 
-\textbf{Blind Annotation and Adjudication.} Two reviewers independently labeled all 1,000 pairs using \texttt{1} (violation), \texttt{0} (applicable and explicitly safe), \texttt{U} (unresolved context), and \texttt{NA} (no applicable resource). Before adjudication, exact agreement across all four categories was 891/1,000 (89.10\%, nominal $\kappa=0.6983$); on the 134 pairs where both reviewers chose \texttt{0} or \texttt{1}, agreement was 129/134 (96.27\%, $\kappa=0.9254$). All 109 disagreements were adjudicated by \texttt{Reviewer3\_Human} with zero blank labels remaining, yielding 69 \texttt{1}, 66 \texttt{0}, 49 \texttt{U}, and 816 \texttt{NA} consensus labels (135 binary pairs; 865 excluded).
+\begin{table}[t]
+\centering
+\caption{Composition of the 200-File External Corpus (1,000 Pairs)}
+\label{tab:corpus}
+\begin{tabularx}{\columnwidth}{l l c}
+\toprule
+\textbf{Format} & \textbf{Source Repository} & \textbf{Files} \\
+\midrule
+Terraform & \texttt{terraform-aws-modules/terraform-aws-vpc} & 20 \\
+Terraform & \texttt{terraform-aws-modules/terraform-aws-s3-bucket} & 20 \\
+Terraform & \texttt{terraform-aws-modules/terraform-aws-rds} & 20 \\
+Terraform & \texttt{terraform-aws-modules/terraform-aws-security-group} & 20 \\
+Terraform & \texttt{terraform-aws-modules/terraform-aws-iam} & 20 \\
+CloudFormation & \texttt{aws-cloudformation/aws-cloudformation-templates} & 40 \\
+CloudFormation & \texttt{widdix/aws-cf-templates} & 30 \\
+CloudFormation & \texttt{stelligent/cloudformation\_templates} & 30 \\
+\midrule
+\textbf{Total} & \textbf{8 pinned public repositories (0 SHA-256 mismatches)} & \textbf{200} \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
-\textbf{Metrics.} We report two distinct evaluation protocols rather than competing results: \emph{binary all-scored} ($N=135$, 100.00\% decision coverage, treating \texttt{REVIEW} as non-finding) and \emph{selective excluding \texttt{REVIEW}} ($N=126$, 93.33\% decision coverage, excluding the nine \texttt{REVIEW} outcomes), using standard precision $P=\text{TP}/(\text{TP}+\text{FP})$, recall $R=\text{TP}/(\text{TP}+\text{FN})$, and $F_1=2PR/(P+R)$.
+\subsection{Blind Annotation, Adjudication, and Protocols}
+Two reviewers independently labeled all 1,000 pairs using four categories: \texttt{1} (established violation), \texttt{0} (applicable resource explicitly safe), \texttt{U} (unresolved variable, parameter, or external context), and \texttt{NA} (no applicable resource in the file). Before adjudication, exact four-category agreement was 891/1,000 (89.10\%, nominal $\kappa=0.6983$); on the 134 pairs where both reviewers assigned \texttt{0} or \texttt{1}, agreement was 129/134 (96.27\%, $\kappa=0.9254$). All 109 disagreements were resolved by a third reviewer (\texttt{Reviewer3\_Human}) with zero blank labels remaining, yielding a frozen consensus of 69 \texttt{1}, 66 \texttt{0}, 49 \texttt{U}, and 816 \texttt{NA} labels (135 binary pairs; 865 excluded).
+
+We report two distinct evaluation protocols rather than competing results:
+\begin{itemize}
+\item \textbf{Binary Evaluation ($N=135$, 100.00\% decision coverage):} Scores all 135 binary-labeled pairs by treating \texttt{REVIEW} as a non-finding.
+\item \textbf{Selective Evaluation ($N=126$, 93.33\% decision coverage):} Excludes the nine \texttt{REVIEW} outcomes from the binary denominator and reports decision coverage ($N_{\text{decided}}/N_{\text{binary}}$) alongside precision $P=\text{TP}/(\text{TP}+\text{FP})$, recall $R=\text{TP}/(\text{TP}+\text{FN})$, and $F_1=2PR/(P+R)$.
+\end{itemize}
 
 \section{Experimental Results}
 
 \subsection{Internal Synthetic Sanity Check}
-On the 50-manifest synthetic benchmark, both the aligned browser rules and the Python runner recorded 30~TP, 0~FP, 0~FN, and 40~TN ($P=R=F_1=1.0000$), with a median batch runtime of 180.761~ms (95th percentile 234.185~ms). On covered subsets, Checkov~3.3.22 (65/70), KICS~2.1.20 (65/70), and Trivy~0.74.0 (60/70) also achieved 1.0000 on their mapped instances. Because the benchmark mirrors the five rules, these numbers confirm implementation consistency only.
+On the 50-manifest synthetic benchmark (70 instances), both the CloudGuard Python runner and browser rules achieved 30~TP, 0~FP, 0~FN, and 40~TN ($P=R=F_1=1.0000$), with a median batch runtime of 180.761~ms (95th percentile 234.185~ms). On mapped subsets of the same synthetic manifests, Checkov~3.3.22 (65/70), KICS~2.1.20 (65/70), and Trivy~0.74.0 (60/70) also scored 1.0000 on their covered rules. As noted in Section~IV, these results confirm rule-implementation consistency only.
 
 \subsection{External 200-File Evaluation}
-Running CloudGuard v2.2.0 across all 200 pinned files completed with 0 scan errors and produced 53 \texttt{FINDING}, 10 \texttt{REVIEW}, and 937 \texttt{NO\_FINDING} predictions. Table~\ref{tab:external} summarizes the per-policy and overall results against the 135 binary consensus pairs, alongside the legacy five-predicate text baseline.
+Running CloudGuard v2.2.0 across all 200 pinned files completed with zero scan errors and emitted 53 \texttt{FINDING}, 10 \texttt{REVIEW}, and 937 \texttt{NO\_FINDING} predictions. Table~\ref{tab:external} reports per-policy binary metrics alongside overall binary evaluation ($N=135$), selective evaluation ($N=126$), and the legacy five-predicate text baseline.
 
 \begin{table}[t]
 \centering
@@ -173,17 +255,34 @@ Running CloudGuard v2.2.0 across all 200 pinned files completed with 0 scan erro
 \texttt{POL\_AWS\_IAM\_WILDCARD} ($n=50$) & 21/0/7/22 & 1.00 & 0.75 & 0.86 & 0.86 \\
 \texttt{POL\_AWS\_RDS\_ENCRYPTION} ($n=5$) & 2/0/2/1 & 1.00 & 0.50 & 0.67 & 0.60 \\
 \midrule
-\textbf{CloudGuard v2.2.0 (All, $n=135$)} & \textbf{53/0/16/66} & \textbf{1.00} & \textbf{0.77} & \textbf{0.87} & \textbf{0.88} \\
-\textbf{Selective (excl. 9 \texttt{REVIEW}, $n=126$)} & \textbf{53/0/9/64} & \textbf{1.00} & \textbf{0.85} & \textbf{0.92} & \textbf{0.93} \\
+\textbf{Binary Eval. (All, $n=135$, 100\% cov.)} & \textbf{53/0/16/66} & \textbf{1.00} & \textbf{0.77} & \textbf{0.87} & \textbf{0.88} \\
+\textbf{Selective (excl.\ 9 \texttt{REVIEW}, $n=126$, 93.3\%)} & \textbf{53/0/9/64} & \textbf{1.00} & \textbf{0.85} & \textbf{0.92} & \textbf{0.93} \\
 Legacy 5-Rule Baseline ($n=135$) & 38/6/31/60 & 0.86 & 0.55 & 0.67 & 0.73 \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Patched CloudGuard v2.2.0 eliminates all 6 false positives from the legacy baseline (raising precision from 86.36\% to 100.00\%) and improves overall recall from 55.07\% to 76.81\% (F1 from 67.26\% to 86.89\%). The largest gain occurs on \texttt{POL\_AWS\_IAM\_WILDCARD}, where structural parsing raises recall from 7.14\% to 75.00\% (F1 85.71\%). Excluding the 9 binary-reference cases flagged as \texttt{REVIEW} (93.33\% decision coverage), selective recall reaches 85.48\% and selective F1 reaches 92.17\%, with 100.00\% selective precision, recall, and F1 on \texttt{POL\_AWS\_SG\_UNRESTRICTED} (85.71\% coverage). The remaining 16 false negatives stem from CloudFormation \texttt{!Ref} parameter defaults on \texttt{CidrIp}, \texttt{!If}-wrapped inline IAM policies, and external Terraform modules (\texttt{../../}).
+Compared against the legacy five-predicate baseline ($P=86.36\%$, $R=55.07\%$, $F_1=67.26\%$, accuracy $72.59\%$), patched CloudGuard v2.2.0 eliminates all 6 false positives (raising precision to 100.00\%) and increases overall recall to 76.81\%, F1 to 86.89\%, and accuracy to 88.15\%. The largest single improvement appears on \texttt{POL\_AWS\_IAM\_WILDCARD}, where structured JSON/YAML and HCL policy-document parsing lifts recall from 7.14\% to 75.00% ($F_1=85.71\%$).
 
-\subsection{Native Repair Validation}
-Four targeted repair candidates were checked with native tools (\texttt{native-run-49364057537}, Table~\ref{tab:native}). No live AWS deployment or \texttt{aws cloudformation validate-template} call was executed.
+\textbf{Failure-Mode and \texttt{REVIEW} Analysis.} Under the selective protocol ($N=126$, excluding the 9 binary-reference cases flagged as \texttt{REVIEW} at 93.33\% decision coverage), precision remains 100.00\% while recall rises to 85.48\%, F1 to 92.17\%, and accuracy to 92.86\%. Eight of the nine excluded \texttt{REVIEW} cases belong to \texttt{POL\_AWS\_SG\_UNRESTRICTED} (where selective coverage is 85.71\% and selective $P=R=F_1=1.0000$) and one belongs to \texttt{POL\_AWS\_RDS\_ENCRYPTION} (80.00\% coverage). The remaining 9 false negatives under selective scoring—and 16 under binary scoring—stem from three static-analysis limits: CloudFormation \texttt{!Ref} parameter defaults on \texttt{CidrIp}, \texttt{!If}-wrapped inline IAM policies, and external Terraform modules (\texttt{../../}) whose definitions live outside the scanned file. Table~\ref{tab:dist} summarizes the full 1,000-pair label and outcome distribution across the corpus.
+
+\begin{table}[t]
+\centering
+\caption{1,000-Pair Consensus Label vs.\ Scanner Outcome Summary}
+\label{tab:dist}
+\begin{tabularx}{\columnwidth}{l l c}
+\toprule
+\textbf{Artifact Set} & \textbf{Category / Outcome} & \textbf{Pairs} \\
+\midrule
+Adjudicated Consensus & Violation (\texttt{1}) / Safe (\texttt{0}) & 69 / 66 \\
+Adjudicated Exclusions & Unresolved (\texttt{U}) / Non-applicable (\texttt{NA}) & 49 / 816 \\
+CloudGuard v2.2.0 & \texttt{FINDING} / \texttt{REVIEW} / \texttt{NO\_FINDING} & 53 / 10 / 937 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Native Repair Validation and Reproducibility}
+To verify that CloudGuard's targeted repairs yield syntactically valid IaC templates, we checked four repair candidates using native CLI tools (\texttt{native-run-49364057537}, Table~\ref{tab:native}). No live AWS deployment or \texttt{aws cloudformation validate-template} call was run. Both CloudFormation candidates (\texttt{CFN001}, \texttt{CFN002}) pass \texttt{cfn-lint}~1.63.0 with exit code~0; however, \texttt{CFN001} fixes only S3 public access (adding CloudFront OAC and a private bucket) and retains wildcard IAM actions, so we report it strictly as a targeted repair rather than a fully hardened template. On Terraform, \texttt{TF001} passes full-root \texttt{fmt}, \texttt{init}, and \texttt{validate} under Terraform~1.17.3, whereas \texttt{TF003} passes isolated RDS resource \texttt{init}/\texttt{validate} under Terraform~0.12.31 (AWS provider~2.70.4) while the full legacy TerraGoat root still fails on unrelated pre-existing syntax and provider-schema errors. All corpus manifests, adjudication CSVs, v2.2.0 predictions, native logs, and the reproducible scoring script (\texttt{score\_expanded\_adjudicated\_labels.py} with default paths pointing to \texttt{CloudGuard\_Final\_External\_Validation}) are archived in the project repository (commit \texttt{6e1b7f9}).
 
 \begin{table}[t]
 \centering
@@ -202,10 +301,10 @@ Four targeted repair candidates were checked with native tools (\texttt{native-r
 \end{table}
 
 \section{Limitations and Threats to Validity}
-Several boundaries constrain our findings. First, the 200-file corpus is purposive and repository-stratified across eight public repositories rather than a random sample of production infrastructure, so violation counts do not estimate industry prevalence. Second, only 135 binary-labeled pairs enter precision and recall; 865 pairs (\texttt{U} and \texttt{NA}) are reported separately as exclusions. Third, while the adjudication CSV records reviewer identity (\texttt{Reviewer3\_Human}) and completion status, a CSV artifact alone cannot independently prove reviewer identity or blinding. Fourth, \texttt{CFN001} addresses only S3 public access and leaves unrelated wildcard IAM permissions intact, and \texttt{TF003} passes only in isolated resource scope rather than full-root validation. Finally, we did not run a user study or deploy resources to AWS.
+Five limitations bound our conclusions. First, the 200-file external corpus is purposive and repository-stratified across eight public repositories rather than a random sample of production AWS accounts, so violation counts do not estimate industry prevalence. Second, only 135 binary-labeled pairs enter precision and recall; 865 pairs (\texttt{U} and \texttt{NA}) are reported separately as exclusions. Third, while the adjudication CSV records reviewer identity (\texttt{Reviewer3\_Human}) and completion status, a CSV file alone cannot independently prove human reviewer identity or blinding. Fourth, \texttt{CFN001} addresses only S3 public access and leaves unrelated wildcard IAM permissions intact, and \texttt{TF003} passes only in isolated resource scope rather than full-root validation. Finally, we did not run a developer user study or deploy repaired templates to AWS.
 
 \section{Conclusion and Future Work}
-CloudGuard pairs five inspectable AWS IaC policy rules with stable SIDs, heuristic deductions, and an explicit \texttt{REVIEW} outcome for unresolved inputs. Separating internal sanity checks (50 synthetic manifests) from external evaluation (200 pinned public configurations, 1,000 adjudicated pairs) demonstrates 100.00\% precision and 86.89\% F1 overall (92.17\% selective F1 at 93.33\% decision coverage), outperforming the legacy text baseline while avoiding silent false negatives on unresolved parameters. Native validation confirms schema and lint correctness for targeted CloudFormation and Terraform repairs, while preserving full-root caveats on legacy projects. Future work will resolve CloudFormation \texttt{!Ref}/\texttt{!If} expressions, inspect local Terraform modules, and conduct a supervised developer usability study.
+CloudGuard pairs five inspectable AWS IaC policy rules with stable SIDs, heuristic deductions, and an explicit \texttt{REVIEW} outcome for unresolved inputs. Separating internal sanity checks (50 synthetic manifests) from an independently labeled 200-file external corpus (1,000 adjudicated pairs) demonstrates 100.00\% precision and 86.89\% F1 under binary evaluation ($N=135$, 100\% coverage) and 92.17\% F1 at 93.33\% decision coverage under selective evaluation ($N=126$, excluding 9 \texttt{REVIEW} outcomes), outperforming the legacy text baseline while avoiding silent false negatives on unresolved parameters. Native validation confirms lint and schema correctness for targeted CloudFormation and Terraform repairs while preserving full-root caveats on legacy projects. Future work will resolve CloudFormation \texttt{!Ref}/\texttt{!If} expressions, inspect local Terraform modules, and conduct a supervised developer usability study.
 
 \section*{Acknowledgment}
 The authors acknowledge the academic environment provided by Mohan Babu University. This project was not funded externally.

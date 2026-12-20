@@ -3,7 +3,7 @@
 **Paper ID:** 2290  
 **Title:** *CloudGuard: A Pre-Deployment Analyzer for AWS Infrastructure as Code with Policy Violation Detection, Explainable Risk Scoring, and Remediation Guidance*  
 **Track:** Track 03: Advanced Computing, Embedded & Cyber-Physical Systems  
-**Repository & Commit:** `https://github.com/duday8329-ai/cloudguard-research` (commit `2bec2b6`)
+**Repository & Commit:** `https://github.com/duday8329-ai/cloudguard-research` (commit `6e1b7f9`)
 
 ---
 
