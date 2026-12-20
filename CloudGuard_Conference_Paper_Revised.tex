@@ -149,7 +149,7 @@ We keep internal and external evaluations strictly separate:
 
 \textbf{Blind Annotation and Adjudication.} Two reviewers independently labeled all 1,000 pairs using \texttt{1} (violation), \texttt{0} (applicable and explicitly safe), \texttt{U} (unresolved context), and \texttt{NA} (no applicable resource). Before adjudication, exact agreement across all four categories was 891/1,000 (89.10\%, nominal $\kappa=0.6983$); on the 134 pairs where both reviewers chose \texttt{0} or \texttt{1}, agreement was 129/134 (96.27\%, $\kappa=0.9254$). All 109 disagreements were adjudicated by \texttt{Reviewer3\_Human} with zero blank labels remaining, yielding 69 \texttt{1}, 66 \texttt{0}, 49 \texttt{U}, and 816 \texttt{NA} consensus labels (135 binary pairs; 865 excluded).
 
-\textbf{Metrics.} We report both \emph{binary all-scored} metrics ($N=135$, treating \texttt{REVIEW} as non-finding) and \emph{selective excluding \texttt{REVIEW}} metrics alongside \emph{decision coverage} ($N_{\text{decided}}/N_{\text{binary}}$), using standard precision $P=\text{TP}/(\text{TP}+\text{FP})$, recall $R=\text{TP}/(\text{TP}+\text{FN})$, and $F_1=2PR/(P+R)$.
+\textbf{Metrics.} We report two distinct evaluation protocols rather than competing results: \emph{binary all-scored} ($N=135$, 100.00\% decision coverage, treating \texttt{REVIEW} as non-finding) and \emph{selective excluding \texttt{REVIEW}} ($N=126$, 93.33\% decision coverage, excluding the nine \texttt{REVIEW} outcomes), using standard precision $P=\text{TP}/(\text{TP}+\text{FP})$, recall $R=\text{TP}/(\text{TP}+\text{FN})$, and $F_1=2PR/(P+R)$.
 
 \section{Experimental Results}
 

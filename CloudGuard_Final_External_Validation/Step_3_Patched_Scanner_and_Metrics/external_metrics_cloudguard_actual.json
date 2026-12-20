@@ -1,7 +1,7 @@
 {
   "status": "CALCULATED",
   "evaluation_unit": "file_id,policy_sid",
-  "predictions_file": "reviewer_validation\\expanded_corpus\\predictions\\cloudguard_actual_predictions.csv",
+  "predictions_file": "CloudGuard_Final_External_Validation/Step_3_Patched_Scanner_and_Metrics/cloudguard_actual_predictions.csv",
   "annotation_rows": 1000,
   "adjudicated_label_counts": {
     "0": 66,
