@@ -25,7 +25,7 @@ def metrics(pairs):
             "precision":precision,"recall":recall,"f1":f1,"accuracy":accuracy}
 
 def selective_metrics(pairs_with_outcome):
-    decided = [(a, p) for a, p, out in pairs_with_outcome if out in {"FINDING", "NO_FINDING"}]
+    decided = [(a, p) for a, p, out in pairs_with_outcome if out in {"FINDING", "NO_FINDING", "SAFE", "NOT_APPLICABLE"}]
     rev_cnt = sum(1 for _, _, out in pairs_with_outcome if out == "REVIEW")
     total_n = len(pairs_with_outcome)
     m = metrics(decided)

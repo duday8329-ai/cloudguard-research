@@ -1,0 +1,170 @@
+{
+  "checkov_version": "3.4.20",
+  "runtime_s": 144.481,
+  "errored_files": [
+    "CFX013"
+  ],
+  "note": "Checkov reports binary PASS/FAIL; it has no REVIEW outcome for unresolved inputs.",
+  "strict_semantic_mapping": {
+    "overall_135": {
+      "tp": 28,
+      "fp": 0,
+      "fn": 41,
+      "tn": 66,
+      "n": 135,
+      "precision": 1.0,
+      "recall": 0.4058,
+      "f1": 0.5773,
+      "accuracy": 0.6963
+    },
+    "overall_excluding_crashed_file": {
+      "tp": 28,
+      "fp": 0,
+      "fn": 41,
+      "tn": 66,
+      "n": 135,
+      "precision": 1.0,
+      "recall": 0.4058,
+      "f1": 0.5773,
+      "accuracy": 0.6963
+    },
+    "per_policy": {
+      "POL_AWS_IAM_WILDCARD": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 28,
+        "tn": 22,
+        "n": 50,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "accuracy": 0.44
+      },
+      "POL_AWS_RDS_ENCRYPTION": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 2,
+        "tn": 1,
+        "n": 5,
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6667,
+        "accuracy": 0.6
+      },
+      "POL_AWS_RDS_PUBLIC": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 3,
+        "n": 3,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "accuracy": 1.0
+      },
+      "POL_AWS_S3_PUBLIC": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 2,
+        "tn": 18,
+        "n": 21,
+        "precision": 1.0,
+        "recall": 0.3333,
+        "f1": 0.5,
+        "accuracy": 0.9048
+      },
+      "POL_AWS_SG_UNRESTRICTED": {
+        "tp": 25,
+        "fp": 0,
+        "fn": 9,
+        "tn": 22,
+        "n": 56,
+        "precision": 1.0,
+        "recall": 0.7353,
+        "f1": 0.8475,
+        "accuracy": 0.8393
+      }
+    }
+  },
+  "broad_rule_mapping": {
+    "overall_135": {
+      "tp": 45,
+      "fp": 6,
+      "fn": 24,
+      "tn": 60,
+      "n": 135,
+      "precision": 0.8824,
+      "recall": 0.6522,
+      "f1": 0.75,
+      "accuracy": 0.7778
+    },
+    "overall_excluding_crashed_file": {
+      "tp": 45,
+      "fp": 6,
+      "fn": 24,
+      "tn": 60,
+      "n": 135,
+      "precision": 0.8824,
+      "recall": 0.6522,
+      "f1": 0.75,
+      "accuracy": 0.7778
+    },
+    "per_policy": {
+      "POL_AWS_IAM_WILDCARD": {
+        "tp": 17,
+        "fp": 3,
+        "fn": 11,
+        "tn": 19,
+        "n": 50,
+        "precision": 0.85,
+        "recall": 0.6071,
+        "f1": 0.7083,
+        "accuracy": 0.72
+      },
+      "POL_AWS_RDS_ENCRYPTION": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 2,
+        "tn": 1,
+        "n": 5,
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6667,
+        "accuracy": 0.6
+      },
+      "POL_AWS_RDS_PUBLIC": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 3,
+        "n": 3,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "accuracy": 1.0
+      },
+      "POL_AWS_S3_PUBLIC": {
+        "tp": 1,
+        "fp": 3,
+        "fn": 2,
+        "tn": 15,
+        "n": 21,
+        "precision": 0.25,
+        "recall": 0.3333,
+        "f1": 0.2857,
+        "accuracy": 0.7619
+      },
+      "POL_AWS_SG_UNRESTRICTED": {
+        "tp": 25,
+        "fp": 0,
+        "fn": 9,
+        "tn": 22,
+        "n": 56,
+        "precision": 1.0,
+        "recall": 0.7353,
+        "f1": 0.8475,
+        "accuracy": 0.8393
+      }
+    }
+  }
+}

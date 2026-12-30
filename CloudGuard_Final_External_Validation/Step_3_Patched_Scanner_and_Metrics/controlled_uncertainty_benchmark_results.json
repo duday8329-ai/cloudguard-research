@@ -1,0 +1,194 @@
+{
+  "total_cases": 18,
+  "uncertainty_transitions_preserved": "8/8",
+  "ablation_against_4class_truth": {
+    "four_outcome_exact_accuracy": 1.0,
+    "four_outcome_exact_count": "18/18",
+    "three_outcome_exact_accuracy": 0.6667,
+    "three_outcome_exact_count": "12/18",
+    "forced_binary_exact_accuracy": 0.2222,
+    "forced_binary_exact_count": "4/18"
+  },
+  "cases": [
+    {
+      "case_id": "UC_TF_RDS_PUB_UNSAFE",
+      "scenario": "Explicitly unsafe property",
+      "format": "Terraform",
+      "policy_sid": "POL_AWS_RDS_PUBLIC",
+      "expected": "FINDING",
+      "four_outcome": "FINDING",
+      "three_outcome": "FINDING",
+      "forced_binary": "FINDING"
+    },
+    {
+      "case_id": "UC_TF_RDS_PUB_SAFE",
+      "scenario": "Explicitly safe property",
+      "format": "Terraform",
+      "policy_sid": "POL_AWS_RDS_PUBLIC",
+      "expected": "SAFE",
+      "four_outcome": "SAFE",
+      "three_outcome": "NO_FINDING",
+      "forced_binary": "NO_FINDING"
+    },
+    {
+      "case_id": "UC_TF_RDS_PUB_VAR",
+      "scenario": "Unresolved Terraform variable",
+      "format": "Terraform",
+      "policy_sid": "POL_AWS_RDS_PUBLIC",
+      "expected": "REVIEW",
+      "four_outcome": "REVIEW",
+      "three_outcome": "REVIEW",
+      "forced_binary": "NO_FINDING"
+    },
+    {
+      "case_id": "UC_TF_RDS_PUB_MOD",
+      "scenario": "External module dependency",
+      "format": "Terraform",
+      "policy_sid": "POL_AWS_RDS_PUBLIC",
+      "expected": "REVIEW",
+      "four_outcome": "REVIEW",
+      "three_outcome": "REVIEW",
+      "forced_binary": "NO_FINDING"
+    },
+    {
+      "case_id": "UC_TF_RDS_PUB_NA",
+      "scenario": "Missing applicable AWS resource",
+      "format": "Terraform",
+      "policy_sid": "POL_AWS_RDS_PUBLIC",
+      "expected": "NOT_APPLICABLE",
+      "four_outcome": "NOT_APPLICABLE",
+      "three_outcome": "NO_FINDING",
+      "forced_binary": "NO_FINDING"
+    },
+    {
+      "case_id": "UC_TF_SG_UNSAFE",
+      "scenario": "Explicitly unsafe property",
+      "format": "Terraform",
+      "policy_sid": "POL_AWS_SG_UNRESTRICTED",
+      "expected": "FINDING",
+      "four_outcome": "FINDING",
+      "three_outcome": "FINDING",
+      "forced_binary": "FINDING"
+    },
+    {
+      "case_id": "UC_TF_SG_SAFE",
+      "scenario": "Explicitly safe property",
+      "format": "Terraform",
+      "policy_sid": "POL_AWS_SG_UNRESTRICTED",
+      "expected": "SAFE",
+      "four_outcome": "SAFE",
+      "three_outcome": "NO_FINDING",
+      "forced_binary": "NO_FINDING"
+    },
+    {
+      "case_id": "UC_TF_SG_VAR",
+      "scenario": "Unresolved Terraform variable",
+      "format": "Terraform",
+      "policy_sid": "POL_AWS_SG_UNRESTRICTED",
+      "expected": "REVIEW",
+      "four_outcome": "REVIEW",
+      "three_outcome": "REVIEW",
+      "forced_binary": "NO_FINDING"
+    },
+    {
+      "case_id": "UC_TF_SG_MOD",
+      "scenario": "External module dependency",
+      "format": "Terraform",
+      "policy_sid": "POL_AWS_SG_UNRESTRICTED",
+      "expected": "REVIEW",
+      "four_outcome": "REVIEW",
+      "three_outcome": "REVIEW",
+      "forced_binary": "NO_FINDING"
+    },
+    {
+      "case_id": "UC_CFN_SG_UNSAFE",
+      "scenario": "Explicitly unsafe property",
+      "format": "CloudFormation",
+      "policy_sid": "POL_AWS_SG_UNRESTRICTED",
+      "expected": "FINDING",
+      "four_outcome": "FINDING",
+      "three_outcome": "FINDING",
+      "forced_binary": "FINDING"
+    },
+    {
+      "case_id": "UC_CFN_SG_SAFE",
+      "scenario": "Explicitly safe property",
+      "format": "CloudFormation",
+      "policy_sid": "POL_AWS_SG_UNRESTRICTED",
+      "expected": "SAFE",
+      "four_outcome": "SAFE",
+      "three_outcome": "NO_FINDING",
+      "forced_binary": "NO_FINDING"
+    },
+    {
+      "case_id": "UC_CFN_SG_REF",
+      "scenario": "CloudFormation !Ref",
+      "format": "CloudFormation",
+      "policy_sid": "POL_AWS_SG_UNRESTRICTED",
+      "expected": "REVIEW",
+      "four_outcome": "REVIEW",
+      "three_outcome": "REVIEW",
+      "forced_binary": "NO_FINDING"
+    },
+    {
+      "case_id": "UC_CFN_SG_IF",
+      "scenario": "Conditional !If expression",
+      "format": "CloudFormation",
+      "policy_sid": "POL_AWS_SG_UNRESTRICTED",
+      "expected": "REVIEW",
+      "four_outcome": "REVIEW",
+      "three_outcome": "REVIEW",
+      "forced_binary": "NO_FINDING"
+    },
+    {
+      "case_id": "UC_CFN_RDS_ENC_UNSAFE",
+      "scenario": "Explicitly unsafe property",
+      "format": "CloudFormation",
+      "policy_sid": "POL_AWS_RDS_ENCRYPTION",
+      "expected": "FINDING",
+      "four_outcome": "FINDING",
+      "three_outcome": "FINDING",
+      "forced_binary": "FINDING"
+    },
+    {
+      "case_id": "UC_CFN_RDS_ENC_SAFE",
+      "scenario": "Explicitly safe property",
+      "format": "CloudFormation",
+      "policy_sid": "POL_AWS_RDS_ENCRYPTION",
+      "expected": "SAFE",
+      "four_outcome": "SAFE",
+      "three_outcome": "NO_FINDING",
+      "forced_binary": "NO_FINDING"
+    },
+    {
+      "case_id": "UC_CFN_RDS_ENC_REF",
+      "scenario": "CloudFormation !Ref",
+      "format": "CloudFormation",
+      "policy_sid": "POL_AWS_RDS_ENCRYPTION",
+      "expected": "REVIEW",
+      "four_outcome": "REVIEW",
+      "three_outcome": "REVIEW",
+      "forced_binary": "NO_FINDING"
+    },
+    {
+      "case_id": "UC_CFN_RDS_ENC_IF",
+      "scenario": "Conditional !If expression",
+      "format": "CloudFormation",
+      "policy_sid": "POL_AWS_RDS_ENCRYPTION",
+      "expected": "REVIEW",
+      "four_outcome": "REVIEW",
+      "three_outcome": "REVIEW",
+      "forced_binary": "NO_FINDING"
+    },
+    {
+      "case_id": "UC_CFN_RDS_ENC_NA",
+      "scenario": "Missing applicable AWS resource",
+      "format": "CloudFormation",
+      "policy_sid": "POL_AWS_RDS_ENCRYPTION",
+      "expected": "NOT_APPLICABLE",
+      "four_outcome": "NOT_APPLICABLE",
+      "three_outcome": "NO_FINDING",
+      "forced_binary": "NO_FINDING"
+    }
+  ]
+}

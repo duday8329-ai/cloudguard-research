@@ -1,0 +1,79 @@
+{
+  "engine_version": "2.3.0",
+  "files_scanned": 200,
+  "pairs_evaluated": 1000,
+  "runtime_seconds": 5.4347,
+  "outcome_counts": {
+    "NOT_APPLICABLE": 879,
+    "SAFE": 58,
+    "FINDING": 53,
+    "REVIEW": 10
+  },
+  "four_class_accuracy": 0.909,
+  "macro_f1": 0.6237,
+  "balanced_accuracy": 0.5949,
+  "confusion_matrix": {
+    "FINDING": {
+      "FINDING": 53,
+      "SAFE": 5,
+      "REVIEW": 7,
+      "NOT_APPLICABLE": 4
+    },
+    "SAFE": {
+      "FINDING": 0,
+      "SAFE": 39,
+      "REVIEW": 2,
+      "NOT_APPLICABLE": 25
+    },
+    "REVIEW": {
+      "FINDING": 0,
+      "SAFE": 14,
+      "REVIEW": 1,
+      "NOT_APPLICABLE": 34
+    },
+    "NOT_APPLICABLE": {
+      "FINDING": 0,
+      "SAFE": 0,
+      "REVIEW": 0,
+      "NOT_APPLICABLE": 816
+    }
+  },
+  "per_class_metrics": {
+    "FINDING": {
+      "support": 69,
+      "tp": 53,
+      "fp": 0,
+      "fn": 16,
+      "precision": 1.0,
+      "recall": 0.7681,
+      "f1": 0.8689
+    },
+    "SAFE": {
+      "support": 66,
+      "tp": 39,
+      "fp": 19,
+      "fn": 27,
+      "precision": 0.6724,
+      "recall": 0.5909,
+      "f1": 0.629
+    },
+    "REVIEW": {
+      "support": 49,
+      "tp": 1,
+      "fp": 9,
+      "fn": 48,
+      "precision": 0.1,
+      "recall": 0.0204,
+      "f1": 0.0339
+    },
+    "NOT_APPLICABLE": {
+      "support": 816,
+      "tp": 816,
+      "fp": 63,
+      "fn": 0,
+      "precision": 0.9283,
+      "recall": 1.0,
+      "f1": 0.9628
+    }
+  }
+}

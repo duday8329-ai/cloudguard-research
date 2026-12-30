@@ -15,7 +15,7 @@ from typing import Any
 
 import yaml
 
-from .rules import RULES, RULE_VERSION
+from .rules import RULES, RULE_VERSION, SEVERITY_RANK
 
 
 class CloudGuardScanError(ValueError):
@@ -137,6 +137,9 @@ def _hcl_value(raw: str):
                 output.append(bool_value == "true")
             elif number_value:
                 output.append(int(number_value))
+        for expr in re.findall(r'\b(?:var|local|module)\.[A-Za-z0-9_.-]+', value):
+            if expr not in output:
+                output.append(expr)
         return output
     return value
 
@@ -463,14 +466,26 @@ def _hcl_attr(body: str, key: str) -> str | None:
     return match.group(1).strip().rstrip(",") if match else None
 
 
-def _terraform_findings(doc: dict, content: str, filename: str, variable_defaults: dict[str, Any] | None = None, unresolved: list[dict] | None = None):
+STUDY_RULE_MAP = {
+    "POL_AWS_S3_PUBLIC": "S3_PUBLIC_ACCESS",
+    "POL_AWS_RDS_PUBLIC": "RDS_PUBLICLY_ACCESSIBLE",
+    "POL_AWS_SG_UNRESTRICTED": "SG_UNRESTRICTED_INGRESS",
+    "POL_AWS_IAM_WILDCARD": "IAM_WILDCARD_ACTIONS",
+    "POL_AWS_RDS_ENCRYPTION": "RDS_ENCRYPTION_DISABLED",
+}
+ENGINE_VERSION = "2.4.0"
+
+
+def _terraform_findings(doc: dict, content: str, filename: str, variable_defaults: dict[str, Any] | None = None, unresolved: list[dict] | None = None, applicable_rules: set[str] | None = None):
     results = []
     variable_defaults = variable_defaults or _extract_terraform_variable_defaults(content)
     unresolved = unresolved if unresolved is not None else []
+    applicable_rules = applicable_rules if applicable_rules is not None else set()
     for rtype, name, cfg in _iter_terraform_resources(doc):
         resource = f"{rtype}.{name}"
         raw_body = _raw_hcl_resource_body(content, rtype, name)
         if rtype == "aws_s3_bucket":
+            applicable_rules.add("S3_PUBLIC_ACCESS")
             acl = str(cfg.get("acl", "")).lower().replace("_", "").replace("-", "")
             if acl in {"publicread", "publicreadwrite"}:
                 results.append(("S3_PUBLIC_ACCESS", resource, "S3 bucket ACL grants public read or read/write access.", ["acl", "public-read"], "ACL value: " + acl))
@@ -479,10 +494,12 @@ def _terraform_findings(doc: dict, content: str, filename: str, variable_default
                 if cfg.get(field) is False or pab.get(field) is False:
                     results.append(("S3_PUBLIC_ACCESS", resource, f"S3 public-access protection '{field}' is disabled.", [field, "false"], f"{field} = false"))
         if rtype == "aws_s3_bucket_public_access_block":
+            applicable_rules.add("S3_PUBLIC_ACCESS")
             for field in ("block_public_acls", "block_public_policy", "ignore_public_acls", "restrict_public_buckets"):
                 if cfg.get(field) is False:
                     results.append(("S3_PUBLIC_ACCESS", resource, f"S3 public-access protection '{field}' is disabled.", [field, "false"], f"{field} = false"))
         if rtype in {"aws_s3_bucket_policy", "aws_s3_bucket_policy_document"}:
+            applicable_rules.update({"S3_PUBLIC_ACCESS", "S3_TLS_POLICY_MISSING"})
             policy = cfg.get("policy", cfg)
             if _has_public_principal(policy) or _hcl_policy_has_public_principal(raw_body):
                 results.append(("S3_PUBLIC_ACCESS", resource, "S3 bucket policy contains an Allow statement for a public principal.", ["Principal", "*"], "A bucket policy grants access to Principal '*'."))
@@ -491,6 +508,7 @@ def _terraform_findings(doc: dict, content: str, filename: str, variable_default
             if not _policy_denies_insecure_transport(policy) and not raw_secure_deny:
                 results.append(("S3_TLS_POLICY_MISSING", resource, "S3 bucket policy has no explicit Deny for insecure transport.", ["PolicyDocument", "aws:SecureTransport"], "No explicit aws:SecureTransport=false Deny statement was found."))
         if rtype in {"aws_db_instance", "aws_rds_cluster_instance", "aws_rds_cluster"}:
+            applicable_rules.update({"RDS_PUBLICLY_ACCESSIBLE", "RDS_ENCRYPTION_DISABLED", "RDS_BACKUP_DISABLED"})
             public_value = _resolve_terraform_value(cfg.get("publicly_accessible"), variable_defaults)
             encryption_value = _resolve_terraform_value(cfg.get("storage_encrypted"), variable_defaults)
             if "publicly_accessible" not in cfg:
@@ -507,6 +525,8 @@ def _terraform_findings(doc: dict, content: str, filename: str, variable_default
                 _record_unresolved(unresolved, "RDS_ENCRYPTION_DISABLED", resource, "storage_encrypted", cfg.get("storage_encrypted"), "Terraform expression has no resolvable literal default in the supplied project files.")
             if cfg.get("backup_retention_period") == 0:
                 results.append(("RDS_BACKUP_DISABLED", resource, "RDS automated backup retention is explicitly set to zero days.", ["backup_retention_period", "0"], "backup_retention_period = 0"))
+        if rtype == "aws_ebs_volume":
+            applicable_rules.add("EBS_VOLUME_UNENCRYPTED")
         if rtype == "aws_ebs_volume" and cfg.get("encrypted") is False:
             results.append(("EBS_VOLUME_UNENCRYPTED", resource, "EBS volume encryption is explicitly disabled.", ["encrypted", "false"], "encrypted = false"))
         if rtype == "aws_instance":
@@ -514,9 +534,12 @@ def _terraform_findings(doc: dict, content: str, filename: str, variable_default
                 for block in _as_list(cfg.get(block_name)):
                     if isinstance(block, dict) and block.get("encrypted") is False:
                         results.append(("EBS_VOLUME_UNENCRYPTED", resource, f"EC2 {block_name} encryption is explicitly disabled.", [block_name, "encrypted"], f"{block_name} has encrypted = false"))
+        if rtype == "aws_cloudtrail":
+            applicable_rules.add("CLOUDTRAIL_LOGGING_DISABLED")
         if rtype == "aws_cloudtrail" and cfg.get("enable_logging") is False:
             results.append(("CLOUDTRAIL_LOGGING_DISABLED", resource, "CloudTrail trail logging is explicitly disabled.", ["enable_logging", "false"], "enable_logging = false"))
         if rtype in {"aws_instance", "aws_launch_template"}:
+            applicable_rules.add("EC2_IMDSV1_ENABLED")
             metadata = _first_block(cfg, "metadata_options")
             tokens = metadata.get("http_tokens")
             if tokens is None:
@@ -526,18 +549,25 @@ def _terraform_findings(doc: dict, content: str, filename: str, variable_default
             if str(tokens).lower() == "optional":
                 results.append(("EC2_IMDSV1_ENABLED", resource, "EC2 metadata configuration permits requests without IMDSv2 tokens.", ["http_tokens", "optional"], "http_tokens = optional"))
         if rtype == "aws_s3_bucket_versioning":
+            applicable_rules.add("S3_VERSIONING_DISABLED")
             versioning = _first_block(cfg, "versioning_configuration")
             status = versioning.get("status", cfg.get("status"))
             if str(status).lower() == "suspended":
                 results.append(("S3_VERSIONING_DISABLED", resource, "S3 bucket versioning is explicitly suspended.", ["versioning_configuration", "suspended"], "versioning_configuration.status = Suspended"))
+        if rtype == "aws_lb_listener":
+            applicable_rules.add("ALB_HTTP_LISTENER")
         if rtype == "aws_lb_listener" and str(cfg.get("protocol", "")).upper() == "HTTP":
             actions = _as_list(cfg.get("default_action", []))
             redirect_only = any(isinstance(action, dict) and str(action.get("type", "")).lower() == "redirect" for action in actions)
             if not redirect_only:
                 results.append(("ALB_HTTP_LISTENER", resource, "Load balancer listener is explicitly configured for unencrypted HTTP without a detected redirect action.", ["protocol", "HTTP"], "protocol = HTTP"))
+        if rtype == "aws_kms_key":
+            applicable_rules.add("KMS_KEY_ROTATION_DISABLED")
         if rtype == "aws_kms_key" and cfg.get("enable_key_rotation") is False:
             results.append(("KMS_KEY_ROTATION_DISABLED", resource, "Customer-managed KMS key rotation is explicitly disabled.", ["enable_key_rotation", "false"], "enable_key_rotation = false"))
         if rtype in {"aws_security_group", "aws_vpc_security_group_ingress_rule", "aws_security_group_rule"}:
+            if rtype != "aws_security_group_rule" or str(cfg.get("type", "")).lower() == "ingress":
+                applicable_rules.add("SG_UNRESTRICTED_INGRESS")
             ingress_items = cfg.get("ingress", []) if rtype == "aws_security_group" else []
             for item in _as_list(ingress_items):
                 if not isinstance(item, dict):
@@ -548,7 +578,7 @@ def _terraform_findings(doc: dict, content: str, filename: str, variable_default
                     ports = {item.get("from_port"), item.get("to_port")}
                     web_note = " Public ports 80/443 can be intentional for an internet-facing web endpoint; this finding remains visible and requires an explicit reviewed exception." if ports.intersection({80, 443}) else ""
                     results.append(("SG_UNRESTRICTED_INGRESS", resource, "Security-group ingress accepts traffic from an unrestricted source." + web_note, ["cidr_blocks", "0.0.0.0/0"], f"Ingress rule: {item}"))
-                elif any(isinstance(v, str) and re.search(r'\b(var|local|module)\.', v) for v in cidr_values if v is not None):
+                elif any(isinstance(x, str) and re.search(r'\b(var|local|module)\.', x) for v in cidr_values if v is not None for x in _as_list(v)):
                     _record_unresolved(unresolved, "SG_UNRESTRICTED_INGRESS", resource, "ingress CIDR", item, "Ingress CIDR is expression-driven and could not be resolved from literal project defaults.")
             if rtype == "aws_vpc_security_group_ingress_rule":
                 source = cfg.get("cidr_ipv4", cfg.get("cidr_ipv6"))
@@ -567,15 +597,43 @@ def _terraform_findings(doc: dict, content: str, filename: str, variable_default
                 elif any(isinstance(v, str) and re.search(r'\b(var|local|module)\.', v) for v in source_values if v is not None):
                     _record_unresolved(unresolved, "SG_UNRESTRICTED_INGRESS", resource, "ingress CIDR", cfg, "Ingress CIDR is expression-driven and could not be resolved from literal project defaults.")
         if rtype in {"aws_iam_policy", "aws_iam_role_policy", "aws_iam_user_policy", "aws_iam_group_policy", "aws_iam_role"}:
+            applicable_rules.add("IAM_WILDCARD_ACTIONS")
             policy = cfg.get("policy", cfg)
             if _has_wildcard_action(policy) or _hcl_policy_has_wildcard_action(raw_body):
                 results.append(("IAM_WILDCARD_ACTIONS", resource, "IAM policy allows wildcard or service-wide wildcard actions.", ["Action", "*"], "Policy contains Action '*' or a service wildcard."))
+
+    # Module-aware uncertainty handling: uninspected Terraform module calls
+    # cannot be confirmed safe or non-applicable when they target a policy domain.
+    cleaned_hcl = _strip_hcl_comments(content)
+    for m in re.finditer(r'(?m)^\s*module\s+"([^"]+)"\s*\{', cleaned_hcl):
+        mod_name = m.group(1)
+        opening = cleaned_hcl.find("{", m.start())
+        try:
+            closing = _matching_brace(cleaned_hcl, opening)
+        except CloudGuardScanError:
+            continue
+        mod_body = cleaned_hcl[opening + 1 : closing]
+        src_m = re.search(r'source\s*=\s*"([^"]+)"', mod_body)
+        src_val = src_m.group(1) if src_m else "<module>"
+        mod_ctx = f"{mod_name} {src_val} {mod_body}".lower()
+        mod_res = f"module.{mod_name}"
+        if any(k in mod_ctx for k in ("s3", "bucket", "acl", "block_public")):
+            _record_unresolved(unresolved, "S3_PUBLIC_ACCESS", mod_res, "module", src_val, "External or uninspected Terraform module may configure S3 public access.")
+        if any(k in mod_ctx for k in ("rds", "db_instance", "publicly_accessible", "storage_encrypted")):
+            _record_unresolved(unresolved, "RDS_PUBLICLY_ACCESSIBLE", mod_res, "module", src_val, "External or uninspected Terraform module may configure RDS public accessibility.")
+            _record_unresolved(unresolved, "RDS_ENCRYPTION_DISABLED", mod_res, "module", src_val, "External or uninspected Terraform module may configure RDS storage encryption.")
+        if any(k in mod_ctx for k in ("security_group", "security-group", "ingress_cidr", "ingress_rules", "cidr_blocks")):
+            _record_unresolved(unresolved, "SG_UNRESTRICTED_INGRESS", mod_res, "module", src_val, "External or uninspected Terraform module may configure security-group ingress.")
+        if any(k in mod_ctx for k in ("iam", "role_policy", "policy_arn", "custom_role_policy")):
+            _record_unresolved(unresolved, "IAM_WILDCARD_ACTIONS", mod_res, "module", src_val, "External or uninspected Terraform module may configure IAM policies.")
+
     return results
 
 
-def _cloudformation_findings(doc: dict, content: str, filename: str, unresolved: list[dict] | None = None):
+def _cloudformation_findings(doc: dict, content: str, filename: str, unresolved: list[dict] | None = None, applicable_rules: set[str] | None = None):
     results = []
     unresolved = unresolved if unresolved is not None else []
+    applicable_rules = applicable_rules if applicable_rules is not None else set()
     parameters = doc.get("Parameters", {}) if isinstance(doc, dict) else {}
     resources = doc.get("Resources", {}) if isinstance(doc, dict) else {}
     if not isinstance(resources, dict):
@@ -589,6 +647,7 @@ def _cloudformation_findings(doc: dict, content: str, filename: str, unresolved:
             continue
         rid = str(logical_id)
         if rtype == "AWS::S3::Bucket":
+            applicable_rules.update({"S3_PUBLIC_ACCESS", "S3_VERSIONING_DISABLED"})
             acl = str(props.get("AccessControl", props.get("ACL", ""))).lower().replace("_", "").replace("-", "")
             if acl in {"publicread", "publicreadwrite"}:
                 results.append(("S3_PUBLIC_ACCESS", rid, "S3 bucket ACL grants public read or read/write access.", [rid, acl], f"AccessControl: {acl}"))
@@ -596,12 +655,14 @@ def _cloudformation_findings(doc: dict, content: str, filename: str, unresolved:
             if isinstance(versioning, dict) and str(versioning.get("Status", "")).lower() == "suspended":
                 results.append(("S3_VERSIONING_DISABLED", rid, "S3 bucket versioning is explicitly suspended.", [rid, "VersioningConfiguration"], "VersioningConfiguration.Status: Suspended"))
         if rtype == "AWS::S3::BucketPolicy":
+            applicable_rules.update({"S3_PUBLIC_ACCESS", "S3_TLS_POLICY_MISSING"})
             policy = props.get("PolicyDocument", {})
             if _has_public_principal(policy):
                 results.append(("S3_PUBLIC_ACCESS", rid, "S3 bucket policy allows a public principal.", [rid, "Principal"], "PolicyDocument contains an Allow statement with Principal '*'."))
             if not _policy_denies_insecure_transport(policy):
                 results.append(("S3_TLS_POLICY_MISSING", rid, "S3 bucket policy has no explicit Deny for insecure transport.", [rid, "aws:SecureTransport"], "No explicit aws:SecureTransport=false Deny statement was found."))
         if rtype == "AWS::RDS::DBInstance":
+            applicable_rules.update({"RDS_PUBLICLY_ACCESSIBLE", "RDS_ENCRYPTION_DISABLED", "RDS_BACKUP_DISABLED"})
             public_value = _resolve_cloudformation_value(props.get("PubliclyAccessible"), parameters)
             encryption_value = _resolve_cloudformation_value(props.get("StorageEncrypted"), parameters)
             if "PubliclyAccessible" not in props:
@@ -618,6 +679,8 @@ def _cloudformation_findings(doc: dict, content: str, filename: str, unresolved:
                 _record_unresolved(unresolved, "RDS_ENCRYPTION_DISABLED", rid, "StorageEncrypted", props.get("StorageEncrypted"), "CloudFormation parameter or intrinsic expression has no resolvable literal Default.")
             if props.get("BackupRetentionPeriod") == 0:
                 results.append(("RDS_BACKUP_DISABLED", rid, "RDS automated backup retention is explicitly set to zero days.", [rid, "BackupRetentionPeriod"], "BackupRetentionPeriod: 0"))
+        if rtype == "AWS::EC2::Volume":
+            applicable_rules.add("EBS_VOLUME_UNENCRYPTED")
         if rtype == "AWS::EC2::Volume" and props.get("Encrypted") is False:
             results.append(("EBS_VOLUME_UNENCRYPTED", rid, "EBS volume encryption is explicitly disabled.", [rid, "Encrypted"], "Encrypted: false"))
         if rtype == "AWS::EC2::Instance":
@@ -625,20 +688,28 @@ def _cloudformation_findings(doc: dict, content: str, filename: str, unresolved:
                 ebs = mapping.get("Ebs", {}) if isinstance(mapping, dict) else {}
                 if isinstance(ebs, dict) and ebs.get("Encrypted") is False:
                     results.append(("EBS_VOLUME_UNENCRYPTED", rid, "EC2 attached EBS block-device encryption is explicitly disabled.", [rid, "BlockDeviceMappings"], "BlockDeviceMappings[].Ebs.Encrypted: false"))
+        if rtype == "AWS::CloudTrail::Trail":
+            applicable_rules.add("CLOUDTRAIL_LOGGING_DISABLED")
         if rtype == "AWS::CloudTrail::Trail" and props.get("IsLogging") is False:
             results.append(("CLOUDTRAIL_LOGGING_DISABLED", rid, "CloudTrail trail logging is explicitly disabled.", [rid, "IsLogging"], "IsLogging: false"))
         if rtype in {"AWS::EC2::Instance", "AWS::EC2::LaunchTemplate"}:
+            applicable_rules.add("EC2_IMDSV1_ENABLED")
             metadata = props.get("MetadataOptions", {}) or {}
             if isinstance(metadata, dict) and str(metadata.get("HttpTokens", "")).lower() == "optional":
                 results.append(("EC2_IMDSV1_ENABLED", rid, "EC2 metadata configuration permits requests without IMDSv2 tokens.", [rid, "MetadataOptions"], "MetadataOptions.HttpTokens: optional"))
+        if rtype == "AWS::ElasticLoadBalancingV2::Listener":
+            applicable_rules.add("ALB_HTTP_LISTENER")
         if rtype == "AWS::ElasticLoadBalancingV2::Listener" and str(props.get("Protocol", "")).upper() == "HTTP":
             actions = _as_list(props.get("DefaultActions", []))
             redirect_only = any(isinstance(action, dict) and str(action.get("Type", "")).lower() == "redirect" for action in actions)
             if not redirect_only:
                 results.append(("ALB_HTTP_LISTENER", rid, "Load balancer listener is explicitly configured for unencrypted HTTP without a detected redirect action.", [rid, "Protocol"], "Protocol: HTTP"))
+        if rtype == "AWS::KMS::Key":
+            applicable_rules.add("KMS_KEY_ROTATION_DISABLED")
         if rtype == "AWS::KMS::Key" and props.get("EnableKeyRotation") is False:
             results.append(("KMS_KEY_ROTATION_DISABLED", rid, "Customer-managed KMS key rotation is explicitly disabled.", [rid, "EnableKeyRotation"], "EnableKeyRotation: false"))
         if rtype in {"AWS::EC2::SecurityGroup", "AWS::EC2::SecurityGroupIngress"}:
+            applicable_rules.add("SG_UNRESTRICTED_INGRESS")
             ingress_items = props.get("SecurityGroupIngress", []) if rtype == "AWS::EC2::SecurityGroup" else [props]
             for item in _as_list(ingress_items):
                 if not isinstance(item, dict):
@@ -655,6 +726,7 @@ def _cloudformation_findings(doc: dict, content: str, filename: str, unresolved:
                 elif isinstance(source, dict):
                     _record_unresolved(unresolved, "SG_UNRESTRICTED_INGRESS", rid, "SecurityGroupIngress.Cidr", source, "CloudFormation intrinsic expression for the ingress CIDR could not be resolved.")
         if rtype in {"AWS::IAM::Policy", "AWS::IAM::ManagedPolicy", "AWS::IAM::Role", "AWS::IAM::User", "AWS::IAM::Group"}:
+            applicable_rules.add("IAM_WILDCARD_ACTIONS")
             policies = _as_list(props.get("Policies", []))
             policy_docs = [props.get("PolicyDocument", {})]
             policy_docs.extend(item.get("PolicyDocument", {}) for item in policies if isinstance(item, dict))
@@ -711,7 +783,7 @@ def extract_resource_inventory(content: str, filename: str) -> dict:
     return {"format": fmt, "resources": inventory, "dependencies": dependencies}
 
 
-def scan_configuration(content: str, filename: str, policy_overrides: dict | None = None, variable_defaults: dict[str, Any] | None = None) -> dict:
+def scan_configuration(content: str, filename: str, policy_overrides: dict | None = None, variable_defaults: dict[str, Any] | None = None, block_at: str = "high") -> dict:
     if not content or not content.strip():
         raise CloudGuardScanError("The configuration file is empty.")
     if len(content.encode("utf-8")) > 1024 * 1024:
@@ -720,12 +792,13 @@ def scan_configuration(content: str, filename: str, policy_overrides: dict | Non
     if not isinstance(doc, dict):
         raise CloudGuardScanError("The configuration root must be an object or mapping.")
     unresolved: list[dict] = []
+    applicable_rules: set[str] = set()
     if fmt == "Terraform":
         defaults = dict(variable_defaults or {})
         defaults.update(_extract_terraform_variable_defaults(content))
-        raw_findings = _terraform_findings(doc, content, filename, defaults, unresolved)
+        raw_findings = _terraform_findings(doc, content, filename, defaults, unresolved, applicable_rules)
     else:
-        raw_findings = _cloudformation_findings(doc, content, filename, unresolved)
+        raw_findings = _cloudformation_findings(doc, content, filename, unresolved, applicable_rules)
     defaults = {r["rule_id"]: r for r in RULES}
     overrides = policy_overrides or {}
     findings = []
@@ -777,7 +850,46 @@ def scan_configuration(content: str, filename: str, policy_overrides: dict | Non
                "unresolved_count": len(unresolved), "context_review_count": context_review_count}
     for finding in findings:
         summary["by_rule"][finding["rule_id"]] = summary["by_rule"].get(finding["rule_id"], 0) + 1
-    return {"format": fmt, "findings": findings, "unresolved": unresolved, "summary": summary}
+    finding_rules = {f["rule_id"] for f in findings}
+    unresolved_rules = {u["rule_id"] for u in unresolved}
+    policy_outcomes: dict[str, str] = {}
+    for rule in RULES:
+        rid = rule["rule_id"]
+        if not overrides.get(rid, {}).get("enabled", True):
+            continue
+        if rid in finding_rules:
+            policy_outcomes[rid] = "FINDING"
+        elif rid in unresolved_rules:
+            policy_outcomes[rid] = "REVIEW"
+        elif rid in applicable_rules:
+            policy_outcomes[rid] = "SAFE"
+        else:
+            policy_outcomes[rid] = "NOT_APPLICABLE"
+    study_policy_outcomes = {
+        sid: policy_outcomes.get(rid, "NOT_APPLICABLE")
+        for sid, rid in STUDY_RULE_MAP.items()
+    }
+    threshold_rank = SEVERITY_RANK.get(block_at.lower(), 3)
+    has_blocking = any(SEVERITY_RANK.get(f["severity"].lower(), 0) >= threshold_rank for f in findings)
+    has_review = bool(unresolved) or any(v == "REVIEW" for v in policy_outcomes.values())
+    if has_blocking:
+        gate_verdict = "BLOCK"
+    elif has_review:
+        gate_verdict = "REVIEW_REQUIRED"
+    else:
+        gate_verdict = "ALLOW"
+    summary["gate_verdict"] = gate_verdict
+    return {
+        "format": fmt,
+        "engine_version": ENGINE_VERSION,
+        "gate_verdict": gate_verdict,
+        "findings": findings,
+        "unresolved": unresolved,
+        "applicable_rules": sorted(applicable_rules),
+        "policy_outcomes": policy_outcomes,
+        "study_policy_outcomes": study_policy_outcomes,
+        "summary": summary,
+    }
 
 
 def scan_project_sources(sources: dict[str, str], policy_overrides: dict | None = None) -> dict:
