@@ -1,5 +1,5 @@
 CloudGuard v2.4.0 Execution & Timing Log
-Timestamp UTC      : 2026-12-30T16:36:00Z
+Timestamp UTC      : 2026-12-30T16:51:04Z
 Engine Version     : 2.4.0
 Scanner Entrypoint : CloudGuard_Final_External_Validation/Step_3_Patched_Scanner_and_Metrics/engine.py::scan_configuration
 
@@ -10,12 +10,12 @@ Scanner Entrypoint : CloudGuard_Final_External_Validation/Step_3_Patched_Scanner
    Outcome Counts  : {'FINDING': 53, 'SAFE': 54, 'REVIEW': 86, 'NOT_APPLICABLE': 807}
    Runtime         : 5.2235 s (recorded in external_metrics_cloudguard_v240_four_outcome.json)
 
-2. Reproducible Same-Environment 199-File Comparison (scanner_venv Python 3.13.15 + python-hcl2, excluding CFX013):
-   CloudGuard Command : .\scanner_venv\Scripts\python.exe run_cloudguard_like_for_like.py
-   CloudGuard Runtime : 5.977 s (0 errors, 199 files)
-   Checkov Command    : .\scanner_venv\Scripts\python.exe run_checkov_like_for_like.py
-   Checkov Runtime    : 33.24 s (TF=16.33s, CFN=16.91s; 11 mapped checks, 199 files)
-   Speedup            : 5.56x (33.24s / 5.977s)
+2. Identical-Boundary 199-File Subprocess Benchmark (scanner_venv Python 3.13.15 + python-hcl2, excluding CFX013):
+   Command         : .\scanner_venv\Scripts\python.exe benchmark_like_for_like_199.py
+   Boundary        : Two fresh subprocesses per tool (TF + CFN), including process startup, disk reads, parsing, scanning, and JSON serialization.
+   CloudGuard v2.4.0              : 7.313 s (TF=2.968s, CFN=4.345s)
+   Checkov 3.4.20 (11 mapped chks): 45.789 s (TF=30.873s, CFN=14.916s)
+   Speedup                        : 6.26x (45.789s / 7.313s)
 
 3. Full Checkov 3.4.20 Diagnostic Run (scanner_venv, all 1,000+ checks, recursive partitioning on CFX013):
    Command         : .\scanner_venv\Scripts\python.exe run_checkov_external.py
