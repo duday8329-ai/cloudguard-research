@@ -4,7 +4,7 @@
   "errored_files": [
     "CFX013"
   ],
-  "note": "Explicitly tracks FAILED, PASSED, SKIPPED, and NOT_EXECUTED per binary-reference pair.",
+  "note": "Requires ALL format-applicable mapped rules to pass for PASSED; tracks PARTIAL and NOT_EXECUTED separately.",
   "strict_semantic_mapping": {
     "binary_pair_check_status_counts": {
       "PASSED": 72,
@@ -22,7 +22,7 @@
       "f1": 0.5773,
       "accuracy": 0.6963
     },
-    "explicit_pass_fail_only": {
+    "complete_pass_fail_only": {
       "tp": 28,
       "fp": 0,
       "fn": 35,
@@ -93,8 +93,10 @@
   },
   "broad_rule_mapping": {
     "binary_pair_check_status_counts": {
-      "PASSED": 54,
+      "PASSED": 45,
       "FAILED": 51,
+      "SKIPPED": 1,
+      "PARTIAL": 8,
       "NOT_EXECUTED": 30
     },
     "overall_135_treating_non_failed_as_0": {
@@ -108,16 +110,16 @@
       "f1": 0.75,
       "accuracy": 0.7778
     },
-    "explicit_pass_fail_only": {
+    "complete_pass_fail_only": {
       "tp": 45,
       "fp": 6,
-      "fn": 20,
-      "tn": 34,
-      "n": 105,
+      "fn": 17,
+      "tn": 28,
+      "n": 96,
       "precision": 0.8824,
-      "recall": 0.6923,
-      "f1": 0.7759,
-      "accuracy": 0.7524
+      "recall": 0.7258,
+      "f1": 0.7965,
+      "accuracy": 0.7604
     },
     "per_policy_135": {
       "POL_AWS_IAM_WILDCARD": {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Score Checkov 3.4.20 results on the 200 external files, tracking PASSED, FAILED, SKIPPED, and NOT_EXECUTED."""
+"""Score Checkov 3.4.20 with per-rule completeness tracking (FAILED, PASSED, SKIPPED, PARTIAL, NOT_EXECUTED)."""
 import csv
 import json
 from collections import Counter, defaultdict
@@ -12,19 +12,40 @@ CKV_JSON = STEP3 / "checkov_external_results.json"
 OUT_JSON = STEP3 / "checkov_external_metrics.json"
 
 STRICT_MAP = {
-    "POL_AWS_S3_PUBLIC": {"CKV_AWS_20", "CKV_AWS_57", "CKV_AWS_70"},
-    "POL_AWS_RDS_PUBLIC": {"CKV_AWS_17"},
-    "POL_AWS_SG_UNRESTRICTED": {"CKV_AWS_24", "CKV_AWS_25", "CKV_AWS_260", "CKV_AWS_277"},
-    "POL_AWS_IAM_WILDCARD": {"CKV_AWS_62", "CKV_AWS_63"},
-    "POL_AWS_RDS_ENCRYPTION": {"CKV_AWS_16"},
+    "POL_AWS_S3_PUBLIC": {
+        "Terraform": {"CKV_AWS_20", "CKV_AWS_57", "CKV_AWS_70"},
+        "CloudFormation": {"CKV_AWS_20", "CKV_AWS_57"},
+    },
+    "POL_AWS_RDS_PUBLIC": {
+        "Terraform": {"CKV_AWS_17"},
+        "CloudFormation": {"CKV_AWS_17"},
+    },
+    "POL_AWS_SG_UNRESTRICTED": {
+        "Terraform": {"CKV_AWS_24", "CKV_AWS_25", "CKV_AWS_260", "CKV_AWS_277"},
+        "CloudFormation": {"CKV_AWS_24", "CKV_AWS_25", "CKV_AWS_260"},
+    },
+    "POL_AWS_IAM_WILDCARD": {
+        "Terraform": {"CKV_AWS_62", "CKV_AWS_63"},
+        "CloudFormation": {"CKV_AWS_62", "CKV_AWS_63"},
+    },
+    "POL_AWS_RDS_ENCRYPTION": {
+        "Terraform": {"CKV_AWS_16"},
+        "CloudFormation": {"CKV_AWS_16"},
+    },
 }
 
 BROAD_MAP = {
-    "POL_AWS_S3_PUBLIC": {"CKV_AWS_20", "CKV_AWS_57", "CKV_AWS_70", "CKV_AWS_53", "CKV_AWS_54", "CKV_AWS_55", "CKV_AWS_56", "CKV2_AWS_6"},
-    "POL_AWS_RDS_PUBLIC": {"CKV_AWS_17"},
-    "POL_AWS_SG_UNRESTRICTED": {"CKV_AWS_24", "CKV_AWS_25", "CKV_AWS_260", "CKV_AWS_277"},
-    "POL_AWS_IAM_WILDCARD": {"CKV_AWS_62", "CKV_AWS_63", "CKV_AWS_107", "CKV_AWS_108", "CKV_AWS_109", "CKV_AWS_110", "CKV_AWS_111", "CKV_AWS_355"},
-    "POL_AWS_RDS_ENCRYPTION": {"CKV_AWS_16"},
+    "POL_AWS_S3_PUBLIC": {
+        "Terraform": {"CKV_AWS_20", "CKV_AWS_57", "CKV_AWS_70", "CKV_AWS_53", "CKV_AWS_54", "CKV_AWS_55", "CKV_AWS_56", "CKV2_AWS_6"},
+        "CloudFormation": {"CKV_AWS_20", "CKV_AWS_57", "CKV_AWS_53", "CKV_AWS_54", "CKV_AWS_55", "CKV_AWS_56"},
+    },
+    "POL_AWS_RDS_PUBLIC": STRICT_MAP["POL_AWS_RDS_PUBLIC"],
+    "POL_AWS_SG_UNRESTRICTED": STRICT_MAP["POL_AWS_SG_UNRESTRICTED"],
+    "POL_AWS_IAM_WILDCARD": {
+        "Terraform": {"CKV_AWS_62", "CKV_AWS_63", "CKV_AWS_107", "CKV_AWS_108", "CKV_AWS_109", "CKV_AWS_110", "CKV_AWS_111", "CKV_AWS_355"},
+        "CloudFormation": {"CKV_AWS_62", "CKV_AWS_63", "CKV_AWS_107", "CKV_AWS_108", "CKV_AWS_109", "CKV_AWS_110", "CKV_AWS_111"},
+    },
+    "POL_AWS_RDS_ENCRYPTION": STRICT_MAP["POL_AWS_RDS_ENCRYPTION"],
 }
 
 
@@ -73,12 +94,12 @@ def main():
         "checkov_version": ckv["checkov_version"],
         "runtime_s": ckv["total_runtime_s"],
         "errored_files": sorted(errored_files),
-        "note": "Explicitly tracks FAILED, PASSED, SKIPPED, and NOT_EXECUTED per binary-reference pair.",
+        "note": "Requires ALL format-applicable mapped rules to pass for PASSED; tracks PARTIAL and NOT_EXECUTED separately.",
     }
 
     for mode_name, cmap in (("strict_semantic_mapping", STRICT_MAP), ("broad_rule_mapping", BROAD_MAP)):
         overall_135 = []
-        explicit_only = []
+        complete_only = []
         status_counts = Counter()
         per_pol = defaultdict(list)
         for r in ann:
@@ -87,25 +108,33 @@ def main():
                 continue
             fid = r["file_id"].strip()
             sid = r["policy_sid"].strip()
-            m = cmap[sid]
-            if failed_by_file[fid] & m:
+            fmt = "Terraform" if fid.startswith("TFX") else "CloudFormation"
+            expected = cmap[sid][fmt]
+            f_hits = failed_by_file[fid] & expected
+            p_hits = passed_by_file[fid] & expected
+            s_hits = skipped_by_file[fid] & expected
+
+            if f_hits:
                 st, pred = "FAILED", 1
-            elif passed_by_file[fid] & m:
+            elif expected.issubset(p_hits):
                 st, pred = "PASSED", 0
-            elif skipped_by_file[fid] & m:
+            elif s_hits and expected.issubset(p_hits | s_hits):
                 st, pred = "SKIPPED", 0
+            elif p_hits | s_hits:
+                st, pred = "PARTIAL", 0
             else:
                 st, pred = "NOT_EXECUTED", 0
+
             status_counts[st] += 1
             overall_135.append((lbl, pred))
             per_pol[sid].append((lbl, pred))
             if st in {"FAILED", "PASSED"}:
-                explicit_only.append((lbl, pred))
+                complete_only.append((lbl, pred))
 
         out[mode_name] = {
             "binary_pair_check_status_counts": dict(status_counts),
             "overall_135_treating_non_failed_as_0": compute_metrics(overall_135),
-            "explicit_pass_fail_only": compute_metrics(explicit_only),
+            "complete_pass_fail_only": compute_metrics(complete_only),
             "per_policy_135": {sid: compute_metrics(per_pol[sid]) for sid in sorted(cmap)},
         }
 

@@ -1,5 +1,5 @@
 CloudGuard v2.4.0 Execution & Timing Log
-Timestamp UTC      : 2026-12-30T15:38:17Z
+Timestamp UTC      : 2026-12-30T16:10:00Z
 Engine Version     : 2.4.0
 Scanner Entrypoint : CloudGuard_Final_External_Validation/Step_3_Patched_Scanner_and_Metrics/engine.py::scan_configuration
 
@@ -8,10 +8,14 @@ Scanner Entrypoint : CloudGuard_Final_External_Validation/Step_3_Patched_Scanner
    Files Scanned   : 200 (100 Terraform + 100 CloudFormation)
    Scan Errors     : 0
    Outcome Counts  : {'FINDING': 53, 'SAFE': 54, 'REVIEW': 86, 'NOT_APPLICABLE': 807}
-   Runtime         : 2.3359 s
+   Runtime         : 5.2235 s (recorded in external_metrics_cloudguard_v240_four_outcome.json)
 
 2. Same-Environment 199-File Comparison (scanner_venv Python 3.13.15 + python-hcl2, excluding CFX013):
    CloudGuard v2.4.0 (199 files, python-hcl2) : 12.170 s (0 errors)
    Checkov 3.4.20 (199 files, 11 mapped checks): 33.24 s (TF=16.33s, CFN=16.91s; CFX013 excluded due to TypeError crash)
-   Checkov 3.4.20 (200 files, all 1000+ checks) : 144.481 s (TF=30.81s, CFN=113.67s; CFX013 TypeError)
    Speedup (199 files, same environment)       : 2.73x (33.24s / 12.17s)
+
+3. Full Checkov 3.4.20 Run (scanner_venv, all 1,000+ checks, full PASSED/FAILED/SKIPPED JSON):
+   Command         : python run_checkov_external.py
+   Files Scanned   : 199 succeeded + 1 crashed (CFX013 TypeError)
+   Runtime         : 137.292 s (TF=31.82s, CFN=105.47s; recorded in checkov_external_metrics.json)
