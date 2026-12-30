@@ -1,5 +1,5 @@
 CloudGuard v2.4.0 Execution & Timing Log
-Timestamp UTC      : 2026-12-30T16:10:00Z
+Timestamp UTC      : 2026-12-30T16:36:00Z
 Engine Version     : 2.4.0
 Scanner Entrypoint : CloudGuard_Final_External_Validation/Step_3_Patched_Scanner_and_Metrics/engine.py::scan_configuration
 
@@ -10,12 +10,14 @@ Scanner Entrypoint : CloudGuard_Final_External_Validation/Step_3_Patched_Scanner
    Outcome Counts  : {'FINDING': 53, 'SAFE': 54, 'REVIEW': 86, 'NOT_APPLICABLE': 807}
    Runtime         : 5.2235 s (recorded in external_metrics_cloudguard_v240_four_outcome.json)
 
-2. Same-Environment 199-File Comparison (scanner_venv Python 3.13.15 + python-hcl2, excluding CFX013):
-   CloudGuard v2.4.0 (199 files, python-hcl2) : 12.170 s (0 errors)
-   Checkov 3.4.20 (199 files, 11 mapped checks): 33.24 s (TF=16.33s, CFN=16.91s; CFX013 excluded due to TypeError crash)
-   Speedup (199 files, same environment)       : 2.73x (33.24s / 12.17s)
+2. Reproducible Same-Environment 199-File Comparison (scanner_venv Python 3.13.15 + python-hcl2, excluding CFX013):
+   CloudGuard Command : .\scanner_venv\Scripts\python.exe run_cloudguard_like_for_like.py
+   CloudGuard Runtime : 5.977 s (0 errors, 199 files)
+   Checkov Command    : .\scanner_venv\Scripts\python.exe run_checkov_like_for_like.py
+   Checkov Runtime    : 33.24 s (TF=16.33s, CFN=16.91s; 11 mapped checks, 199 files)
+   Speedup            : 5.56x (33.24s / 5.977s)
 
-3. Full Checkov 3.4.20 Run (scanner_venv, all 1,000+ checks, full PASSED/FAILED/SKIPPED JSON):
-   Command         : python run_checkov_external.py
+3. Full Checkov 3.4.20 Diagnostic Run (scanner_venv, all 1,000+ checks, recursive partitioning on CFX013):
+   Command         : .\scanner_venv\Scripts\python.exe run_checkov_external.py
    Files Scanned   : 199 succeeded + 1 crashed (CFX013 TypeError)
-   Runtime         : 137.292 s (TF=31.82s, CFN=105.47s; recorded in checkov_external_metrics.json)
+   Accumulated Partition-Run Time : 137.292 s (TF=31.82s, CFN=105.47s; recorded in checkov_external_metrics.json)
