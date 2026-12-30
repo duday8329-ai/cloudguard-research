@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Score Checkov 3.4.20 results on the 200 external files against adjudicated binary labels."""
+"""Score Checkov 3.4.20 results on the 200 external files, tracking PASSED, FAILED, SKIPPED, and NOT_EXECUTED."""
 import csv
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
-BASE = Path("repo_push/CloudGuard_Final_External_Validation")
+BASE = Path(__file__).resolve().parents[1]
+STEP3 = Path(__file__).resolve().parent
 ANNOTATIONS = BASE / "Step_2_Independent_Review" / "coordinator_adjudication_ready_for_third_reviewer.csv"
-CKV_JSON = Path("checkov_external_results.json")
-OUT_JSON = Path("checkov_external_metrics.json")
+CKV_JSON = STEP3 / "checkov_external_results.json"
+OUT_JSON = STEP3 / "checkov_external_metrics.json"
 
-# Semantic mapping of Checkov check IDs to the 5 CloudGuard study policies
 STRICT_MAP = {
     "POL_AWS_S3_PUBLIC": {"CKV_AWS_20", "CKV_AWS_57", "CKV_AWS_70"},
     "POL_AWS_RDS_PUBLIC": {"CKV_AWS_17"},
@@ -54,31 +54,32 @@ def main():
     ckv = json.loads(CKV_JSON.read_text(encoding="utf-8"))
     failed_by_file = defaultdict(set)
     passed_by_file = defaultdict(set)
+    skipped_by_file = defaultdict(set)
 
     for sec in ("tf_results", "cfn_results"):
         for blk in ckv[sec]:
             res = blk.get("results", {})
             for item in res.get("failed_checks", []):
-                fid = Path(item["file_path"]).stem
-                failed_by_file[fid].add(item["check_id"])
+                failed_by_file[Path(item["file_path"]).stem].add(item["check_id"])
             for item in res.get("passed_checks", []):
-                fid = Path(item["file_path"]).stem
-                passed_by_file[fid].add(item["check_id"])
+                passed_by_file[Path(item["file_path"]).stem].add(item["check_id"])
+            for item in res.get("skipped_checks", []):
+                skipped_by_file[Path(item["file_path"]).stem].add(item["check_id"])
 
     ann = list(csv.DictReader(ANNOTATIONS.open(encoding="utf-8-sig")))
-    # Exclude CFX013 if Checkov crashed on it, and also report all 135 binary pairs
     errored_files = {e.split(".")[0] for e in ckv["cfn_errors"] + ckv["tf_errors"]}
 
     out = {
         "checkov_version": ckv["checkov_version"],
         "runtime_s": ckv["total_runtime_s"],
         "errored_files": sorted(errored_files),
-        "note": "Checkov reports binary PASS/FAIL; it has no REVIEW outcome for unresolved inputs.",
+        "note": "Explicitly tracks FAILED, PASSED, SKIPPED, and NOT_EXECUTED per binary-reference pair.",
     }
 
     for mode_name, cmap in (("strict_semantic_mapping", STRICT_MAP), ("broad_rule_mapping", BROAD_MAP)):
-        overall_all = []
-        overall_no_err = []
+        overall_135 = []
+        explicit_only = []
+        status_counts = Counter()
         per_pol = defaultdict(list)
         for r in ann:
             lbl = r["adjudicated_label"].strip().upper()
@@ -86,15 +87,26 @@ def main():
                 continue
             fid = r["file_id"].strip()
             sid = r["policy_sid"].strip()
-            triggered = 1 if (failed_by_file[fid] & cmap[sid]) else 0
-            overall_all.append((lbl, triggered))
-            per_pol[sid].append((lbl, triggered))
-            if fid not in errored_files:
-                overall_no_err.append((lbl, triggered))
+            m = cmap[sid]
+            if failed_by_file[fid] & m:
+                st, pred = "FAILED", 1
+            elif passed_by_file[fid] & m:
+                st, pred = "PASSED", 0
+            elif skipped_by_file[fid] & m:
+                st, pred = "SKIPPED", 0
+            else:
+                st, pred = "NOT_EXECUTED", 0
+            status_counts[st] += 1
+            overall_135.append((lbl, pred))
+            per_pol[sid].append((lbl, pred))
+            if st in {"FAILED", "PASSED"}:
+                explicit_only.append((lbl, pred))
+
         out[mode_name] = {
-            "overall_135": compute_metrics(overall_all),
-            "overall_excluding_crashed_file": compute_metrics(overall_no_err),
-            "per_policy": {sid: compute_metrics(per_pol[sid]) for sid in sorted(cmap)},
+            "binary_pair_check_status_counts": dict(status_counts),
+            "overall_135_treating_non_failed_as_0": compute_metrics(overall_135),
+            "explicit_pass_fail_only": compute_metrics(explicit_only),
+            "per_policy_135": {sid: compute_metrics(per_pol[sid]) for sid in sorted(cmap)},
         }
 
     OUT_JSON.write_text(json.dumps(out, indent=2), encoding="utf-8")

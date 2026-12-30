@@ -1,12 +1,17 @@
 {
   "checkov_version": "3.4.20",
-  "runtime_s": 144.481,
+  "runtime_s": 137.292,
   "errored_files": [
     "CFX013"
   ],
-  "note": "Checkov reports binary PASS/FAIL; it has no REVIEW outcome for unresolved inputs.",
+  "note": "Explicitly tracks FAILED, PASSED, SKIPPED, and NOT_EXECUTED per binary-reference pair.",
   "strict_semantic_mapping": {
-    "overall_135": {
+    "binary_pair_check_status_counts": {
+      "PASSED": 72,
+      "FAILED": 28,
+      "NOT_EXECUTED": 35
+    },
+    "overall_135_treating_non_failed_as_0": {
       "tp": 28,
       "fp": 0,
       "fn": 41,
@@ -17,18 +22,18 @@
       "f1": 0.5773,
       "accuracy": 0.6963
     },
-    "overall_excluding_crashed_file": {
+    "explicit_pass_fail_only": {
       "tp": 28,
       "fp": 0,
-      "fn": 41,
-      "tn": 66,
-      "n": 135,
+      "fn": 35,
+      "tn": 37,
+      "n": 100,
       "precision": 1.0,
-      "recall": 0.4058,
-      "f1": 0.5773,
-      "accuracy": 0.6963
+      "recall": 0.4444,
+      "f1": 0.6154,
+      "accuracy": 0.65
     },
-    "per_policy": {
+    "per_policy_135": {
       "POL_AWS_IAM_WILDCARD": {
         "tp": 0,
         "fp": 0,
@@ -87,7 +92,12 @@
     }
   },
   "broad_rule_mapping": {
-    "overall_135": {
+    "binary_pair_check_status_counts": {
+      "PASSED": 54,
+      "FAILED": 51,
+      "NOT_EXECUTED": 30
+    },
+    "overall_135_treating_non_failed_as_0": {
       "tp": 45,
       "fp": 6,
       "fn": 24,
@@ -98,18 +108,18 @@
       "f1": 0.75,
       "accuracy": 0.7778
     },
-    "overall_excluding_crashed_file": {
+    "explicit_pass_fail_only": {
       "tp": 45,
       "fp": 6,
-      "fn": 24,
-      "tn": 60,
-      "n": 135,
+      "fn": 20,
+      "tn": 34,
+      "n": 105,
       "precision": 0.8824,
-      "recall": 0.6522,
-      "f1": 0.75,
-      "accuracy": 0.7778
+      "recall": 0.6923,
+      "f1": 0.7759,
+      "accuracy": 0.7524
     },
-    "per_policy": {
+    "per_policy_135": {
       "POL_AWS_IAM_WILDCARD": {
         "tp": 17,
         "fp": 3,

@@ -2,7 +2,7 @@
   "engine_version": "2.4.0",
   "files_scanned": 200,
   "pairs_evaluated": 1000,
-  "runtime_seconds": 2.3359,
+  "runtime_seconds": 5.2235,
   "outcome_counts": {
     "REVIEW": 86,
     "NOT_APPLICABLE": 807,
