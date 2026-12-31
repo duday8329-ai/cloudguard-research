@@ -2,7 +2,7 @@
   "engine_version": "2.4.0",
   "files_scanned": 200,
   "pairs_evaluated": 1000,
-  "runtime_seconds": 2.2193,
+  "runtime_seconds": 2.2614,
   "outcome_counts": {
     "REVIEW": 86,
     "NOT_APPLICABLE": 807,
@@ -78,22 +78,78 @@
   },
   "external_ablation_1000": {
     "four_outcome": {
-      "four_class_accuracy": 0.914,
+      "accuracy": 0.914,
       "macro_f1": 0.7169,
       "balanced_accuracy": 0.7141,
-      "decision_coverage_on_135_binary": 0.7037
+      "confusion_matrix": {
+        "FINDING": {
+          "FINDING": 53,
+          "SAFE": 5,
+          "REVIEW": 11,
+          "NOT_APPLICABLE": 0
+        },
+        "SAFE": {
+          "FINDING": 0,
+          "SAFE": 37,
+          "REVIEW": 29,
+          "NOT_APPLICABLE": 0
+        },
+        "REVIEW": {
+          "FINDING": 0,
+          "SAFE": 12,
+          "REVIEW": 27,
+          "NOT_APPLICABLE": 10
+        },
+        "NOT_APPLICABLE": {
+          "FINDING": 0,
+          "SAFE": 0,
+          "REVIEW": 19,
+          "NOT_APPLICABLE": 797
+        }
+      },
+      "overall_non_review_coverage_1000": 0.914,
+      "selective_coverage_135_binary": 0.7037
     },
-    "three_outcome_collapse_safe_na": {
-      "four_class_accuracy": 0.08,
-      "macro_f1": 0.346,
-      "balanced_accuracy": 0.457,
-      "note": "Collapses SAFE and NOT_APPLICABLE into NO_FINDING, yielding 0 F1 on SAFE and NOT_APPLICABLE against 4-class truth."
+    "three_outcome_collapsed_both": {
+      "accuracy": 0.914,
+      "macro_f1": 0.7419,
+      "balanced_accuracy": 0.7549,
+      "confusion_matrix": {
+        "FINDING": {
+          "FINDING": 53,
+          "NO_FINDING": 5,
+          "REVIEW": 11
+        },
+        "NO_FINDING": {
+          "FINDING": 0,
+          "NO_FINDING": 834,
+          "REVIEW": 48
+        },
+        "REVIEW": {
+          "FINDING": 0,
+          "NO_FINDING": 22,
+          "REVIEW": 27
+        }
+      },
+      "overall_non_review_coverage_1000": 0.914,
+      "note": "Collapses SAFE and NOT_APPLICABLE into NO_FINDING on both actual and predicted labels."
     },
-    "forced_binary_collapse_all_non_finding": {
-      "four_class_accuracy": 0.053,
-      "macro_f1": 0.25,
-      "balanced_accuracy": 0.25,
-      "note": "Collapses SAFE, REVIEW, and NOT_APPLICABLE into NO_FINDING, yielding 0 F1 on SAFE, REVIEW, and NOT_APPLICABLE against 4-class truth."
+    "forced_binary_collapsed_both": {
+      "accuracy": 0.984,
+      "macro_f1": 0.9302,
+      "balanced_accuracy": 0.8841,
+      "confusion_matrix": {
+        "FINDING": {
+          "FINDING": 53,
+          "CLEAN": 16
+        },
+        "CLEAN": {
+          "FINDING": 0,
+          "CLEAN": 931
+        }
+      },
+      "overall_non_review_coverage_1000": 1.0,
+      "note": "Collapses SAFE, REVIEW, and NOT_APPLICABLE into CLEAN on both actual and predicted labels."
     }
   }
 }

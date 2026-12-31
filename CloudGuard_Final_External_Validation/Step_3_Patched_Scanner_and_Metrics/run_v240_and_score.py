@@ -111,43 +111,45 @@ def main():
         recalls.append(rec)
         f1s.append(f1)
 
-    def eval_ablation(mode_map):
-        ab_cm = {c: {p: 0 for p in CLASSES} for c in CLASSES}
+    def eval_collapsed(target_classes, map_fn):
+        ab_cm = {c: {p: 0 for p in target_classes} for c in target_classes}
         for r in ann_rows:
-            lbl = LABEL_TO_CLASS[r["adjudicated_label"].strip().upper()]
+            a_raw = LABEL_TO_CLASS[r["adjudicated_label"].strip().upper()]
             p_raw = pred_map[(r["file_id"].strip(), r["policy_sid"].strip())]
-            p_mapped = mode_map(p_raw)
-            if p_mapped in CLASSES:
-                ab_cm[lbl][p_mapped] += 1
+            ab_cm[map_fn(a_raw)][map_fn(p_raw)] += 1
         ab_f1s, ab_recs = [], []
-        ab_correct = sum(ab_cm[c][c] for c in CLASSES)
-        for c in CLASSES:
+        ab_correct = sum(ab_cm[c][c] for c in target_classes)
+        for c in target_classes:
             tp = ab_cm[c][c]
-            fp = sum(ab_cm[a][c] for a in CLASSES if a != c)
-            fn = sum(ab_cm[c][p] for p in CLASSES if p != c)
+            fp = sum(ab_cm[a][c] for a in target_classes if a != c)
+            fn = sum(ab_cm[c][p] for p in target_classes if p != c)
             pr = tp / (tp + fp) if (tp + fp) else 0.0
             rc = tp / (tp + fn) if (tp + fn) else 0.0
             f1 = 2 * pr * rc / (pr + rc) if (pr + rc) else 0.0
             ab_f1s.append(f1)
             ab_recs.append(rc)
         return {
-            "four_class_accuracy": round(ab_correct / total_n, 4),
-            "macro_f1": round(sum(ab_f1s) / len(CLASSES), 4),
-            "balanced_accuracy": round(sum(ab_recs) / len(CLASSES), 4),
+            "accuracy": round(ab_correct / total_n, 4),
+            "macro_f1": round(sum(ab_f1s) / len(target_classes), 4),
+            "balanced_accuracy": round(sum(ab_recs) / len(target_classes), 4),
+            "confusion_matrix": ab_cm,
         }
 
     external_ablation_1000 = {
         "four_outcome": {
-            **eval_ablation(lambda x: x),
-            "decision_coverage_on_135_binary": round(sum(1 for r in ann_rows if r["adjudicated_label"].strip() in {"0", "1"} and pred_map[(r["file_id"].strip(), r["policy_sid"].strip())] != "REVIEW") / 135, 4),
+            **eval_collapsed(CLASSES, lambda x: x),
+            "overall_non_review_coverage_1000": round((total_n - outcome_counts["REVIEW"]) / total_n, 4),
+            "selective_coverage_135_binary": round(sum(1 for r in ann_rows if r["adjudicated_label"].strip() in {"0", "1"} and pred_map[(r["file_id"].strip(), r["policy_sid"].strip())] != "REVIEW") / 135, 4),
         },
-        "three_outcome_collapse_safe_na": {
-            **eval_ablation(lambda x: "NO_FINDING" if x in {"SAFE", "NOT_APPLICABLE"} else x),
-            "note": "Collapses SAFE and NOT_APPLICABLE into NO_FINDING, yielding 0 F1 on SAFE and NOT_APPLICABLE against 4-class truth.",
+        "three_outcome_collapsed_both": {
+            **eval_collapsed(["FINDING", "NO_FINDING", "REVIEW"], lambda x: "NO_FINDING" if x in {"SAFE", "NOT_APPLICABLE"} else x),
+            "overall_non_review_coverage_1000": round((total_n - outcome_counts["REVIEW"]) / total_n, 4),
+            "note": "Collapses SAFE and NOT_APPLICABLE into NO_FINDING on both actual and predicted labels.",
         },
-        "forced_binary_collapse_all_non_finding": {
-            **eval_ablation(lambda x: "FINDING" if x == "FINDING" else "NO_FINDING"),
-            "note": "Collapses SAFE, REVIEW, and NOT_APPLICABLE into NO_FINDING, yielding 0 F1 on SAFE, REVIEW, and NOT_APPLICABLE against 4-class truth.",
+        "forced_binary_collapsed_both": {
+            **eval_collapsed(["FINDING", "CLEAN"], lambda x: "FINDING" if x == "FINDING" else "CLEAN"),
+            "overall_non_review_coverage_1000": 1.0,
+            "note": "Collapses SAFE, REVIEW, and NOT_APPLICABLE into CLEAN on both actual and predicted labels.",
         },
     }
 
