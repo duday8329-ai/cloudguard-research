@@ -111,6 +111,46 @@ def main():
         recalls.append(rec)
         f1s.append(f1)
 
+    def eval_ablation(mode_map):
+        ab_cm = {c: {p: 0 for p in CLASSES} for c in CLASSES}
+        for r in ann_rows:
+            lbl = LABEL_TO_CLASS[r["adjudicated_label"].strip().upper()]
+            p_raw = pred_map[(r["file_id"].strip(), r["policy_sid"].strip())]
+            p_mapped = mode_map(p_raw)
+            if p_mapped in CLASSES:
+                ab_cm[lbl][p_mapped] += 1
+        ab_f1s, ab_recs = [], []
+        ab_correct = sum(ab_cm[c][c] for c in CLASSES)
+        for c in CLASSES:
+            tp = ab_cm[c][c]
+            fp = sum(ab_cm[a][c] for a in CLASSES if a != c)
+            fn = sum(ab_cm[c][p] for p in CLASSES if p != c)
+            pr = tp / (tp + fp) if (tp + fp) else 0.0
+            rc = tp / (tp + fn) if (tp + fn) else 0.0
+            f1 = 2 * pr * rc / (pr + rc) if (pr + rc) else 0.0
+            ab_f1s.append(f1)
+            ab_recs.append(rc)
+        return {
+            "four_class_accuracy": round(ab_correct / total_n, 4),
+            "macro_f1": round(sum(ab_f1s) / len(CLASSES), 4),
+            "balanced_accuracy": round(sum(ab_recs) / len(CLASSES), 4),
+        }
+
+    external_ablation_1000 = {
+        "four_outcome": {
+            **eval_ablation(lambda x: x),
+            "decision_coverage_on_135_binary": round(sum(1 for r in ann_rows if r["adjudicated_label"].strip() in {"0", "1"} and pred_map[(r["file_id"].strip(), r["policy_sid"].strip())] != "REVIEW") / 135, 4),
+        },
+        "three_outcome_collapse_safe_na": {
+            **eval_ablation(lambda x: "NO_FINDING" if x in {"SAFE", "NOT_APPLICABLE"} else x),
+            "note": "Collapses SAFE and NOT_APPLICABLE into NO_FINDING, yielding 0 F1 on SAFE and NOT_APPLICABLE against 4-class truth.",
+        },
+        "forced_binary_collapse_all_non_finding": {
+            **eval_ablation(lambda x: "FINDING" if x == "FINDING" else "NO_FINDING"),
+            "note": "Collapses SAFE, REVIEW, and NOT_APPLICABLE into NO_FINDING, yielding 0 F1 on SAFE, REVIEW, and NOT_APPLICABLE against 4-class truth.",
+        },
+    }
+
     summary = {
         "engine_version": ENGINE_VERSION,
         "files_scanned": len(manifest_rows),
@@ -122,6 +162,7 @@ def main():
         "balanced_accuracy": round(sum(recalls) / len(CLASSES), 4),
         "confusion_matrix": cm,
         "per_class_metrics": per_class,
+        "external_ablation_1000": external_ablation_1000,
     }
     OUT_JSON.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary, indent=2))
